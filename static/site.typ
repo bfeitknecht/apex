@@ -28,10 +28,18 @@
 
 #document("404.html", page(title: "404 Not Found", css: ("404.css",), include "404.typ"))
 
+// Every URL of this host, then the subdomains. The subdomains have their own
+// sitemaps for their pages: robots.txt lists those.
+#let sitemap = (
+  ..("/", "/cv", "/age.txt", "/pgp.txt", "/llms.txt").map(path => origin + path),
+  "https://blog.0xbf.ch/",
+  "https://gallery.0xbf.ch/",
+)
+
 #asset("sitemap.xml", {
   "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
   "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-  "  <url><loc>" + origin + "/</loc></url>\n"
+  for url in sitemap { "  <url><loc>" + url + "</loc></url>\n" }
   "</urlset>\n"
 })
 #asset("robots.txt", read("robots.txt"))

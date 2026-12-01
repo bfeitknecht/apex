@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `sitemap.xml` lists the CV, the keys and `llms.txt`, and the blog and the gallery. `robots.txt` also points at the sitemaps of the blog and the gallery.
+
+### Changed
+
+- The docs describe the new sshmux routing: `ssh -p 2222 0xbf.ch`, any username, no password prompt.
+- Polyring: the next neighbour is `dejianzhou.com` (was `xyquadrat.ch`).
+
 ## [0.1.26] - 2026-12-01
 
 ### Changed

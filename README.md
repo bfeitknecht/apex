@@ -22,10 +22,10 @@ flowchart LR
 `/` returns the static version. A boot script replaces it with the dynamic
 version if the browser can run WebAssembly. `/?static` keeps the static one.
 
-Try it in a terminal. At the password prompt, press Enter:
+Try it in a terminal:
 
 ```sh
-ssh -p 2222 apex@0xbf.ch
+ssh -p 2222 0xbf.ch
 ```
 
 ## Develop
