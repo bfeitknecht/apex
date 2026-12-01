@@ -1,22 +1,5 @@
-# Apex: one URL, two versions and one set of content.
-#
-#   static   the HTML version (Typst, static/)
-#   dynamic  the Ratatui program (src/), with three frontends:
-#            browser (wasm, Trunk), ssh, native (your terminal)
-#
-#   just serve     build the document root, then serve it on :8080
-#   just build     the document root only
-#   just static    the static version (Typst)
-#   just browser   the browser frontend of the dynamic version
-#   just ssh       the SSH frontend
-#   just native    the native frontend
-#
-# Every command this repository has lives here. Run `just` to list the recipes.
-
 set shell := ["sh", "-cu"]
 
-# Keep the build output in the repository (gitignored) unless the caller says
-# otherwise.
 export CARGO_TARGET_DIR := env("CARGO_TARGET_DIR", justfile_directory() / "target")
 
 # List the recipes.
@@ -75,9 +58,7 @@ build: static
     #!/usr/bin/env sh
     set -eu
     just browser --release
-    # Trunk renames its entry document to `index.html`. Remove it from `dist`
-    # first, so the static version stays the document and the dynamic version
-    # stays a set of assets.
+    # Keep the static index.html.
     rm -f dist/index.html dist/dynamic.html
     cp -R dist/. public/
 
@@ -86,9 +67,6 @@ build: static
 # Render brand/ (mark SVGs and PNGs, favicon.ico, palette.css) from
 # brand/mark.typ and brand/palette.json; copies the favicon into static/assets.
 brand:
-    # The mark uses CommitMono, which is in `assets/`. Both versions share the
-    # favicon: the boot script swaps the static version for the dynamic one in
-    # place, so the document keeps its icon.
     uv run brand/build.py
 
 # Rebuild assets/{unifont,noto}-cmap.bin from a Unicode 17 UnicodeData.txt.
@@ -252,8 +230,6 @@ release *args:
         if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
             problems.append("the working tree is not clean; commit first")
 
-        # A tag on a commit that origin does not have produces a release whose
-        # workflow runs against a different tree.
         branch = subprocess.run(
             ["git", "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True,
         ).stdout.strip()
@@ -274,7 +250,6 @@ release *args:
         print(f"{tag} is ready: Cargo.toml, CHANGELOG.md and the tree agree")
         sys.exit(0)
 
-    # The same gate that CI runs, so the tag cannot carry a tree that does not build.
     subprocess.run(["just", "check"], check=True)
 
     subprocess.run(["git", "tag", "-a", tag, "-m", notes or tag], check=True)

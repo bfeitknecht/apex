@@ -1,20 +1,9 @@
 # syntax=docker/dockerfile:1
-#
-# One image, one document root and two entrypoints:
-#
-#   static-web-server   /            the static version (Typst) with the assets
-#                                    of the dynamic version (browser frontend)
-#                       /age.txt /pgp.txt /cv.pdf
-#   apex-ssh            the dynamic version over SSH
-#
-# Both entrypoints use this image, so one tag updates the whole site.
+# One image, two entrypoints: static-web-server (the site) and apex-ssh.
 
 # ---------- dynamic, browser frontend: wasm32 + Trunk ----------
 FROM --platform=$BUILDPLATFORM rust:1-bookworm AS dynamic
 
-# Trunk downloads the matching wasm-bindgen CLI on the first build. Trunk
-# itself is the release binary (pinned, checked): `cargo install` compiled it
-# on every image build.
 # A bump also needs the two TRUNK_SHA256 values below.
 # renovate: datasource=github-releases depName=trunk-rs/trunk extractVersion=^v(?<version>.*)$
 ARG TRUNK_VERSION=0.22.2
@@ -38,8 +27,6 @@ COPY content ./content
 COPY assets ./assets
 COPY browser ./browser
 COPY Trunk.toml ./
-# Assets of the dynamic version only. The `static` stage below builds the
-# document that visitors get.
 RUN trunk build --release --dist /dist --public-url /
 
 # ---------- static: Typst (bundle export, no package) ----------
@@ -52,8 +39,7 @@ COPY static ./static
 RUN typst compile --features html,bundle --format bundle --root . static/site.typ /public
 
 # ---------- the SSH frontend: static musl binary ----------
-# This is the target platform, not the build platform. The binary runs on the
-# node, and the nodes are arm64. A native build here gives the wrong architecture.
+# No --platform: the binary must match the target, not the build machine.
 FROM rust:1-alpine AS ssh
 
 RUN apk add --no-cache build-base
@@ -68,15 +54,8 @@ RUN cargo build --release --features ssh --bin ssh
 # ---------- runtime ----------
 FROM joseluisq/static-web-server:2.44.3-alpine AS runtime
 
-# A binary called `ssh` would hide the OpenSSH client in a debugging shell. The
-# image therefore installs it as `apex-ssh`.
 COPY --from=ssh /work/target/release/ssh /usr/local/bin/apex-ssh
-# The assets of the dynamic version come first, and the static version goes over
-# them. Trunk renames its entry document to `index.html`, so a later copy of
-# `dist` would replace the static version with the stub of Trunk. This order
-# makes the static version the document and leaves the dynamic version as
-# `apex.js`, `apex_bg.wasm`, `dynamic.css`, `boot.js`, `cursor.js` and the fonts
-# that it refers to by name.
+# In this order: the static index.html replaces the one from Trunk.
 COPY --from=dynamic /dist /public
 COPY --from=static /public /public
 COPY sws.toml /sws.toml
@@ -91,5 +70,4 @@ ENV SERVER_HOST=0.0.0.0 \
 
 USER 1000:1000
 EXPOSE 8080 2222
-# The alpine variant has the binary in PATH. /static-web-server exists only in the scratch variant.
 ENTRYPOINT ["/usr/local/bin/static-web-server"]

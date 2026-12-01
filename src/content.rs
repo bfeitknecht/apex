@@ -1,14 +1,7 @@
-//! The published text: the shared definition in `content/`, parsed once.
+//! The published text: `content/`, shared with the static version.
 //!
-//! `content/profile.toml` and `content/projects.toml` define all the text of the
-//! site. The static version (Typst) reads the same files at build time. A
-//! changed link therefore reaches both versions, and every frontend of the
-//! dynamic one (browser, ssh, native), at the same time.
-//!
-//! The code parses the tables at runtime, because Typst cannot read Rust types
-//! and Rust cannot read Typst. It then freezes the strings with `Box::leak`, so
-//! the rest of the crate uses `&'static str` and needs no lifetime parameters.
-//! This work happens once per process and covers a few kilobytes.
+//! It is parsed once per process and leaked, so that the rest of the crate can
+//! use `&'static str`.
 
 use std::sync::LazyLock;
 
