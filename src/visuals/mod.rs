@@ -9,6 +9,7 @@
 pub mod crash;
 pub mod fractal;
 pub mod lichen;
+pub mod pacer;
 pub mod unicode;
 
 pub use crash::Crash;

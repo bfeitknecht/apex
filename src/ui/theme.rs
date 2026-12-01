@@ -9,6 +9,9 @@ use ratatui::Frame;
 pub const WHITE: Color = Color::Rgb(235, 235, 235);
 pub const MUTED: Color = Color::Rgb(130, 130, 130);
 pub const DIM: Color = Color::Rgb(75, 75, 75);
+/// Terminals show the destination of a link; browsers have a status bar.
+pub const SHOW_URLS: bool = cfg!(not(target_arch = "wasm32"));
+
 // Terminals supply their own foreground/background, including over SSH. Browsers
 // use a dark canvas which CSS adapts to the system color scheme.
 pub fn text_style(fg: Color) -> Style {
@@ -32,8 +35,10 @@ pub fn text_style(fg: Color) -> Style {
 /// the first cell applies to the whole link. Trailing blanks and the `\`
 /// row markers stay outside the link.
 ///
-/// The browser draws through Ratzilla and opens links on its own. It must not
-/// get escape bytes, so this exists only off wasm.
+/// The browser opens links on its own and must not get escape bytes.
+#[cfg(target_arch = "wasm32")]
+pub fn hyperlink(_: &mut Frame, _: usize, _: usize, _: usize, _: &str) {}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn hyperlink(f: &mut Frame, x: usize, y: usize, width: usize, url: &str) {
     use ratatui::buffer::CellDiffOption;
@@ -66,27 +71,11 @@ pub fn hyperlink(f: &mut Frame, x: usize, y: usize, width: usize, url: &str) {
         .set_diff_option(CellDiffOption::ForcedWidth(width));
 }
 
-pub fn put(f: &mut Frame, x: usize, y: usize, s: &str, fg: Color) {
+/// Write `s` at `(x, y)`, clipped to the frame.
+pub fn put_styled(f: &mut Frame, x: usize, y: usize, s: &str, style: Style) {
     let a = f.area();
     if x >= a.width as usize || y >= a.height as usize {
         return;
-    }
-    f.buffer_mut().set_stringn(
-        a.x + x as u16,
-        a.y + y as u16,
-        s,
-        a.width as usize - x,
-        text_style(fg),
-    );
-}
-pub fn put_selected(f: &mut Frame, x: usize, y: usize, s: &str, selected: bool) {
-    let a = f.area();
-    if x >= a.width as usize || y >= a.height as usize {
-        return;
-    }
-    let mut style = text_style(if selected { WHITE } else { MUTED });
-    if selected {
-        style = style.add_modifier(Modifier::BOLD);
     }
     f.buffer_mut().set_stringn(
         a.x + x as u16,
@@ -96,6 +85,31 @@ pub fn put_selected(f: &mut Frame, x: usize, y: usize, s: &str, selected: bool) 
         style,
     );
 }
+
+pub fn put(f: &mut Frame, x: usize, y: usize, s: &str, fg: Color) {
+    put_styled(f, x, y, s, text_style(fg));
+}
+/// Write `s` as a selectable label: bright and bold when selected.
+pub fn put_selected(f: &mut Frame, x: usize, y: usize, s: &str, selected: bool) {
+    let style = if selected {
+        text_style(WHITE).add_modifier(Modifier::BOLD)
+    } else {
+        text_style(MUTED)
+    };
+    put_styled(f, x, y, s, style);
+}
+
+/// A rule of `width` dashes with a `+` at every mark that fits.
+pub fn ruler(width: usize, marks: impl IntoIterator<Item = usize>) -> String {
+    let mut line = vec!['-'; width];
+    for mark in marks {
+        if let Some(cell) = line.get_mut(mark) {
+            *cell = '+';
+        }
+    }
+    line.into_iter().collect()
+}
+
 pub fn rule(f: &mut Frame, y: usize, w: usize) {
     put(f, 1, y, &"-".repeat(w.saturating_sub(4)), DIM);
 }

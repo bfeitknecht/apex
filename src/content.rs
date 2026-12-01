@@ -12,16 +12,9 @@
 
 use std::sync::LazyLock;
 
-/// A destination in the top bar: the CV, the blog, the gallery.
+/// A labelled URL. An empty `url` has no target yet.
 #[derive(Clone, Copy, Debug)]
-pub struct Destination {
-    pub label: &'static str,
-    pub url: &'static str,
-}
-
-/// A contact row in the footer. An empty `url` has no target yet.
-#[derive(Clone, Copy, Debug)]
-pub struct Contact {
+pub struct Link {
     pub label: &'static str,
     pub url: &'static str,
 }
@@ -49,8 +42,8 @@ pub struct Profile {
     pub intro: &'static [&'static str],
     /// The "hire me" sentence. The word "cv" in it links to the cv.
     pub hire: &'static str,
-    pub links: &'static [Destination],
-    pub contacts: &'static [Contact],
+    pub links: &'static [Link],
+    pub contacts: &'static [Link],
     pub projects: &'static [Project],
 }
 
@@ -92,19 +85,10 @@ pub fn polyring() -> &'static Polyring {
     &POLYRING
 }
 
-/// Public key files, served from the document root by every surface.
-pub const AGE_URL: &str = "/age.txt";
-pub const PGP_URL: &str = "/pgp.txt";
-/// The portrait is a document for the terminal. The browser has no link for it.
-pub const ME_URL: &str = "";
 /// The static version of the site (plain HTML): `boot.js` keeps it when the
 /// URL has `?static`. The browser opens it in the same tab; a terminal gets
 /// the absolute URL.
 pub const STATIC_URL: &str = "/?static";
-
-pub const AGE_TEXT: &str = include_str!("../content/age.txt");
-pub const PGP_TEXT: &str = include_str!("../content/pgp.txt");
-pub const ME_ART: &str = include_str!("../content/portrait.txt");
 
 const PROFILE_TOML: &str = include_str!("../content/profile.toml");
 const PROJECTS_TOML: &str = include_str!("../content/projects.toml");
@@ -128,9 +112,18 @@ impl Document {
 
     pub const fn text(self) -> &'static str {
         match self {
-            Self::Age => AGE_TEXT,
-            Self::Pgp => PGP_TEXT,
-            Self::Me => ME_ART,
+            Self::Age => include_str!("../content/age.txt"),
+            Self::Pgp => include_str!("../content/pgp.txt"),
+            Self::Me => include_str!("../content/portrait.txt"),
+        }
+    }
+
+    /// Where the document root serves it. The portrait is terminal only.
+    pub const fn url(self) -> &'static str {
+        match self {
+            Self::Age => "/age.txt",
+            Self::Pgp => "/pgp.txt",
+            Self::Me => "",
         }
     }
 }
@@ -143,6 +136,14 @@ fn frozen(text: String) -> &'static str {
 /// Freeze a parsed sequence for the lifetime of the process.
 fn frozen_slice<T>(items: Vec<T>) -> &'static [T] {
     Box::leak(items.into_boxed_slice())
+}
+
+fn frozen_links(entries: Vec<RawEntry>) -> &'static [Link] {
+    let freeze = |entry: RawEntry| Link {
+        label: frozen(entry.label),
+        url: frozen(entry.url),
+    };
+    frozen_slice(entries.into_iter().map(freeze).collect())
 }
 
 #[derive(serde::Deserialize)]
@@ -188,24 +189,6 @@ fn load() -> Profile {
     let raw: RawProfile = toml::from_str(PROFILE_TOML).expect("content/profile.toml");
     let projects: RawProjects = toml::from_str(PROJECTS_TOML).expect("content/projects.toml");
 
-    let links = frozen_slice(
-        raw.link
-            .into_iter()
-            .map(|entry| Destination {
-                label: frozen(entry.label),
-                url: frozen(entry.url),
-            })
-            .collect(),
-    );
-    let contacts = frozen_slice(
-        raw.contact
-            .into_iter()
-            .map(|entry| Contact {
-                label: frozen(entry.label),
-                url: frozen(entry.url),
-            })
-            .collect(),
-    );
     let intro = frozen_slice(raw.intro.into_iter().map(frozen).collect());
     let projects = frozen_slice(
         projects
@@ -229,8 +212,8 @@ fn load() -> Profile {
         about_terminal: frozen(about.to_lowercase()),
         intro,
         hire: frozen(raw.hire),
-        links,
-        contacts,
+        links: frozen_links(raw.link),
+        contacts: frozen_links(raw.contact),
         projects,
     }
 }
@@ -296,7 +279,8 @@ mod tests {
 
     #[test]
     fn artifacts_are_root_relative() {
-        assert!(AGE_URL.starts_with('/') && PGP_URL.starts_with('/'));
+        assert!(Document::Age.url().starts_with('/'));
+        assert!(Document::Pgp.url().starts_with('/'));
     }
 
     #[test]

@@ -31,6 +31,7 @@ pub fn document_max_scroll(document: Document, width: usize, height: usize) -> u
         .len()
         .saturating_sub(height.saturating_sub(6).max(1))
 }
+
 /// Draw a document with its scroll offset applied.
 pub(super) fn draw(frame: &mut Frame, app: &App, document: Document) {
     let width = frame.area().width as usize;
