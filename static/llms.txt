@@ -2,7 +2,7 @@
 
 > Personal site and portfolio of Basil Feitknecht. BSc Computer Science ETH Zürich. Programming languages, formal methods, information security, computer systems and networks, and machine learning.
 
-The site is one URL with two versions and one set of content. The static version is plain HTML with a little inline CSS, compiled from Typst: browsers without JavaScript get it, and any browser at `https://0xbf.ch/?static`. The dynamic version is a terminal-style Ratatui program with three frontends: the browser (WebAssembly, drawn by Ratzilla), SSH (`ssh -p 2222 0xbf.ch`, any username, no key) and native. The static version is the best source for a language model.
+The site is one URL with two versions and one set of content. The static version is plain HTML with a little inline CSS, compiled from Typst: browsers without JavaScript get it, and any browser at `https://0xbf.ch/?static`. The dynamic version is a terminal-style Ratatui program with three frontends: the browser (WebAssembly, drawn by Ratzilla), SSH (`ssh -p 2222 0xbf.ch`, any username, no password, no key) and native. The static version is the best source for a language model.
 
 ## Pages
 
@@ -25,4 +25,4 @@ The site is one URL with two versions and one set of content. The static version
 - [Blog](https://blog.0xbf.ch): Long-form posts. It has its own [llms.txt](https://blog.0xbf.ch/llms.txt).
 - [Gallery](https://gallery.0xbf.ch): Standalone pieces, collections, and writings, in date order.
 - [age.txt](https://0xbf.ch/age.txt) and [pgp.txt](https://0xbf.ch/pgp.txt): Public keys as plain text.
-- [Sitemap](https://0xbf.ch/sitemap.xml): Every URL on the site.
+- [Sitemap](https://0xbf.ch/sitemap.xml): Every URL on the site, and the blog and the gallery.

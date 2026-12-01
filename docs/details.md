@@ -20,9 +20,9 @@ dynamic version (every frontend) and the static one. The ring has no redirect se
 ## The SSH portfolio
 
 `ssh -p 2222 0xbf.ch` shows the same interface as the terminal. It needs no
-account. Port `2222` is the sshmux (infra): the usernames `someone`, `apex` and
-`guest` land in apex; press Enter at the mux password prompt. apex-ssh behind it
-accepts any username and asks for no client key. It runs the portfolio
+account: apex-ssh accepts any username and asks for no password and no client
+key. Port `2222` is the sshmux (infra): it sends every
+username without a route of its own to apex. It runs the portfolio
 only: no shell, no commands, no SFTP and no forwarding. It needs a PTY. It
 allows 32 sessions, it times out after 15 idle minutes and it limits the
 terminal to 20–240 × 8–120 cells.
@@ -40,7 +40,7 @@ repository.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APEX_SSH_LISTEN` | `0.0.0.0:2222` | bind address (the cluster routes 22 → 2222) |
+| `APEX_SSH_LISTEN` | `0.0.0.0:2222` | bind address (the cluster routes WAN 2222 to it) |
 | `APEX_SSH_HOST_KEY` | — (required) | private host key |
 | `APEX_SSH_PUBLIC` | `1` | accept any username |
 | `APEX_SSH_USER` | `apex` | the only username in key-only mode |

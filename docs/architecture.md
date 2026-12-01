@@ -73,8 +73,7 @@ document, the static version:
 | `/?static` | `boot.js` returns at once: the static version stays |
 | no WebAssembly | nothing runs and the static version stays as Typst built it |
 | scripting off | the same result, because the script is the only thing that could change it |
-| terminal | `ssh -p 2222 0xbf.ch` shows the dynamic version through russh (the
-| sshmux owns port 2222: any username is apex) |
+| terminal | `ssh -p 2222 0xbf.ch` shows the dynamic version through russh (any username, no prompt) |
 
 Details of the swap and the document root: section "The static version" below.
 
@@ -249,7 +248,7 @@ files (`static/index.typ`, `static/404.typ`).
 
 `static/llms.txt` is written by hand, as in glob. It follows
 [llmstxt.org](https://llmstxt.org). `static/robots.txt` points a crawler at the
-sitemap. `site.typ` copies both into the bundle root with `#asset`. No build
+sitemap and at those of the blog and the gallery. `site.typ` copies both into the bundle root with `#asset`. No build
 step generates them, so update `llms.txt` when `projects.toml` changes.
 
 ### Build
@@ -296,7 +295,7 @@ document to `site.typ`:
 #document("notes/index.html", page(title: "notes", path: "/notes/", include "notes.typ"))
 ```
 
-Add a `<url>` to `sitemap.xml` in `site.typ` and link the page from
+Add the path to `sitemap` in `site.typ` and link the page from
 `index.typ`. Content pages are static only:
 the dynamic version runs at `/`, and a content page does not start it.
 
