@@ -105,12 +105,15 @@ jobs:
           test -f public/age.txt
           test -f public/pgp.txt
           test -f public/cv.pdf
-          grep -q 'id="dynamic-shell"' public/index.html
+          test -f public/assets/commit-mono-digits.woff
           grep -q 'src="/boot.js"' public/index.html
-          # The static version is unstyled on purpose: no stylesheet, no <style>.
-          ! grep -q -e 'rel="stylesheet"' -e '<style' public/index.html public/404.html
+          # The CSS is inline, and the elements of the dynamic version come from boot.js.
+          if grep -q -e 'rel="stylesheet"' -e 'id="dynamic-shell"' public/index.html public/404.html; then
+            exit 1
+          fi
+          grep -q 'shell.id = "dynamic-shell"' browser/boot.js
           # Both ways between the versions: a link back to / here, `</>` in the dynamic one.
-          grep -q '<a href="/" title="The dynamic version of this site">' public/index.html
+          grep -q '<a href="/">dynamic version</a>' public/index.html
           # The three destinations.
           grep -q '>cv</a>' public/index.html
           grep -q '>blog</a>' public/index.html
@@ -128,7 +131,8 @@ jobs:
           projects = tomllib.loads(pathlib.Path("content/projects.toml").read_text())
           expected = [project["name"] for project in projects["project"]]
           html = pathlib.Path("public/index.html").read_text()
-          listed = re.findall(r"<tr><td>\d+</td><td><b><a[^>]*>([^<]+)</a>", html)
+          section = re.search(r"<h2>projects</h2><p>(.*?)</p>", html, re.S).group(1)
+          listed = re.findall(r"<a[^>]*>([^<]+)</a>", section)
           assert listed == expected, f"page lists {listed}, content has {expected}"
           print(len(listed), "projects, in content order:", " ".join(listed))
           CHECK

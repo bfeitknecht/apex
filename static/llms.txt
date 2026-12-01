@@ -2,11 +2,11 @@
 
 > Personal site and portfolio of Basil Feitknecht. BSc Computer Science ETH Zürich. Programming languages, formal methods, information security, computer systems and networks, and machine learning.
 
-The site is one URL with two versions and one set of content. The static version is plain HTML without CSS, compiled from Typst: browsers without JavaScript get it, and any browser at `https://0xbf.ch/?static`. The dynamic version is a terminal-style Ratatui program with three frontends: the browser (WebAssembly, drawn by Ratzilla), SSH (`ssh -p 2222 0xbf.ch`, any username, no key) and native. The static version is the best source for a language model.
+The site is one URL with two versions and one set of content. The static version is plain HTML with a little inline CSS, compiled from Typst: browsers without JavaScript get it, and any browser at `https://0xbf.ch/?static`. The dynamic version is a terminal-style Ratatui program with three frontends: the browser (WebAssembly, drawn by Ratzilla), SSH (`ssh -p 2222 0xbf.ch`, any username, no key) and native. The static version is the best source for a language model.
 
 ## Pages
 
-- [Home](https://0xbf.ch/): A short hello, the projects with dates, the contact links and the public keys.
+- [Home](https://0xbf.ch/): The project links, the contact links and the public keys.
 - [CV](https://0xbf.ch/cv): The curriculum vitae as PDF.
 
 ## Projects

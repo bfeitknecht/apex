@@ -185,16 +185,25 @@ the selection is one rect per row, snapped to whole cells.
 
 `static/` is plain Typst. Its bundle export writes every file with the two
 built-in functions `document(path, …)` and `asset(path, data)`; no package is
-involved. It is raw HTML on purpose: no stylesheet, no style attribute, no
-webfont. Everything loud is an element the browser already knows (`h1`,
-`mark`, `marquee`, a bordered `table`, `details`), like the early web. It is
-its own thing: only the projects, the keys and the links come from `content/`
-(`static/config.typ`); its words are in `static/site.typ`.
+involved. It is plain HTML with a little CSS, inlined in a `<style>` element:
+`site.css` on every page (Helvetica Neue, with tracking), and `404.css` on the
+404 page (a checkerboard, `404` in Commit Mono). The 404 page loads
+`assets/commit-mono-digits.woff`, a subset of Commit Mono with only the digits.
+
+| File | Holds |
+| --- | --- |
+| `site.typ` | the entry point: `page` (the `<head>`), one `#document` per page, one `#asset` per plain file |
+| `index.typ`, `404.typ` | the body of each page; it reads its data from `content/` |
+| `site.css`, `404.css` | the styles, inlined into the `<head>` |
+
+The static HTML has no element of the dynamic version. `boot.js` creates
+`#dynamic-shell` (the canvases, the text layer, the cursor and the tone filter)
+when it swaps.
+
 It is the document at `https://0xbf.ch/`, not a fallback behind a separate URL.
 A browser that can run WebAssembly replaces it in place with the dynamic
 version (see above), unless the URL has `?static`. All other browsers read it
-as it is. Its footer links to the dynamic version (`/`), and the dynamic
-version's footer links back (`</>`, `/?static`).
+as it is. The dynamic version's footer links to it (`</>`, `/?static`).
 
 ### One document root
 
@@ -226,19 +235,17 @@ hash, because a different toolchain builds the static version that loads them. `
 
 `content/` holds what both versions share: the projects, the keys and the
 links. Everything else is each version's own: the dynamic version's words are
-in `content/profile.toml` (and `src/`), the static version's in
-`static/site.typ`.
+in `content/profile.toml` (and `src/`), the static version's in its page
+files (`static/index.typ`, `static/404.typ`).
 
 | File | Dynamic (Rust) | Static (Typst) |
 | --- | --- | --- |
-| `content/projects.toml` | `include_str!` + `toml` | `toml(..).project`: the projects table |
+| `content/projects.toml` | `include_str!` + `toml` | `name` and `url`: the projects section |
 | `content/profile.toml` | all of it: words, links, contacts | only `link` and `contact` |
-| `content/polyring.toml` | `<< O >>` in the footer | a sentence in the footer |
-| `content/age.txt`, `pgp.txt`, `cv.pdf` | embedded / linked | shown in `<details>`, emitted with `#asset(…)` |
+| `content/polyring.toml` | `<< O >>` in the footer | links in the footer |
+| `content/age.txt`, `pgp.txt` | embedded | shown in `<pre>`, emitted with `#asset(…)` |
+| `content/cv.pdf` | linked | linked, emitted with `#asset(…)` |
 | `content/portrait.txt` | the `me` document | – |
-
-`static/config.typ` reads exactly these shared parts (`projects`, `age`,
-`pgp`, `destinations`, `contacts`, `ring`) and nothing else.
 
 `static/llms.txt` is written by hand, as in glob. It follows
 [llmstxt.org](https://llmstxt.org). `static/robots.txt` points a crawler at the
@@ -256,7 +263,7 @@ just static        # ./public: page + artifacts
 just browser    # ./dist: the browser frontend's assets only
 ```
 
-The entry point is `static/site.typ`. It imports `config.typ` and reads
+The entry point is `static/site.typ`. It includes the page files and reads
 `robots.txt`, `llms.txt` and `assets/` (the favicon from `brand/`). Typst uses
 the same flags locally and in the container, and needs no network:
 
@@ -264,7 +271,7 @@ the same flags locally and in the container, and needs no network:
 typst compile --features html,bundle --format bundle --root . static/site.typ public
 ```
 
-`--root .` lets `static/config.typ` read `../content/…`. Typst marks the bundle
+`--root .` lets `static/` read `../content/…`. Typst marks the bundle
 export as experimental; it prints a warning on every build.
 
 ### Writing HTML in Typst
@@ -273,26 +280,24 @@ The static version uses only `html.*`, the built-in module of Typst 0.15. Three 
 matter:
 
 - **Use the typed constructors** (`html.div`, `html.section`, `html.p`, …).
-  Attributes are arguments: `html.div(id: "dynamic-shell", hidden: true)`. Boolean
+  Attributes are arguments: `html.details(open: true)`. Boolean
   attributes take `true`, not a string.
-- **Use `html.elem` for names without a constructor.** The lichen tone filter
-  needs camelCase SVG names (`feComponentTransfer`, `feFuncR`), so it uses
-  `html.elem("feComponentTransfer", …)`.
+- **Use `html.elem` for names without a constructor**, for example
+  `html.elem("marquee", …)`.
 - **End an expression before a full stop in markup.** `#mail.` reads as a field
   access. Write `#mail;.`.
 
 ### Adding a page
 
+Write the body in a new file, for example `static/notes.typ`. Then add a
+document to `site.typ`:
+
 ```typst
-// static/site.typ
-#page("notes/", "notes/index.html", title: "Notes · " + profile.name, {
-  html.h1("notes")
-  footer
-})
+#document("notes/index.html", page(title: "notes", path: "/notes/", include "notes.typ"))
 ```
 
-Add the path to `_pages` for the sitemap and link it from the index. The 404
-page is the `404.html` document in `site.typ`. Content pages are static only:
+Add a `<url>` to `sitemap.xml` in `site.typ` and link the page from
+`index.typ`. Content pages are static only:
 the dynamic version runs at `/`, and a content page does not start it.
 
 ## Checks CI cannot do
@@ -300,7 +305,7 @@ the dynamic version runs at `/`, and a content page does not start it.
 Before a release that changes the look or the build, by hand:
 
 - Run `just build` and open `public/index.html`. The file must contain the
-      static version (with `id="dynamic-shell"` and without `<link data-trunk>`),
+      static version (with `boot.js` and without `<link data-trunk>`),
       not the Trunk stub. Both builds write into one root and the entry document of
       Trunk also has the name `index.html`.
 - Run `just serve` and open `http://localhost:8080/`. The static version loads
@@ -310,7 +315,7 @@ Before a release that changes the look or the build, by hand:
       console) and reload: the static version must stay.
 - Run `just static` alone. `public/index.html`,
       `404.html`, `sitemap.xml`, `robots.txt`, `llms.txt`, `age.txt`, `pgp.txt`
-      and `cv.pdf` must exist, and `grep dynamic-shell public/index.html` must
+      and `cv.pdf` must exist, and `grep boot.js public/index.html` must
       match.
 - Disable JavaScript and reload. The static version must not change, `/cv`
       must work. There must be no redirect.

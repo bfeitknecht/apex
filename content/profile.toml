@@ -1,7 +1,7 @@
 # The definition of who this site is about.
 #
 # The dynamic version reads this file at build time (`src/content.rs`) and the
-# static version reads it too (`static/site.typ`). No other file holds a copy of
+# static version reads it too (`static/index.typ`). No other file holds a copy of
 # these facts. A changed link here reaches both versions, and every frontend of
 # the dynamic one (browser, ssh, native).
 

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-01
+
+### Changed
+
+- The static version is redesigned: name, placeholder text, the project links in one paragraph, contact, elsewhere, and the keys in full. The footer holds Polyring and the link to the dynamic version.
+- The static version has a little inline CSS (`static/site.css`): Helvetica Neue with tracking, and light and dark mode from the system setting.
+- The 404 page is a black and white checkerboard with `404` in Commit Mono (a subset with only the digits).
+- `static/`: `site.typ` is the entry point, each page body is its own file. `config.typ` is gone.
+- `boot.js` creates `#dynamic-shell`. The static HTML has no element of the dynamic version.
+- CI checks the new static page.
+
 ## [0.1.25] - 2026-11-28
 
 ### Changed
