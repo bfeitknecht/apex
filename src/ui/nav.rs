@@ -9,7 +9,7 @@ use ratatui::Frame;
 
 use super::portfolio::{CLICK, HIRE};
 use super::theme::{
-    hyperlink, put, put_selected, put_styled, ruler, text_style, DIM, MUTED, SHOW_URLS, WHITE,
+    hyperlink, label_style, put, put_styled, ruler, text_style, DIM, MUTED, SHOW_URLS, WHITE,
 };
 use crate::app::{App, Focus, Target};
 use crate::content;
@@ -39,9 +39,7 @@ enum Destination {
     Initial,
 }
 
-/// The tiers, widest first. A narrower viewport takes the first tier that
-/// fits, so words survive as long as the width allows and `(c)` for cv never
-/// sits next to `c` for contact.
+/// The tiers, widest first. A narrower viewport takes the first tier that fits.
 const TIERS: [(usize, Destination); 7] = [
     (0, Destination::Full),
     (1, Destination::Full),
@@ -75,15 +73,19 @@ fn tier_labels(sections: usize, destination: Destination) -> Vec<String> {
         .collect();
     for link in content::profile().links {
         let label = link.label;
-        let fits = label.chars().count() <= 4;
+        let short = || match label.chars().count() {
+            0..=4 => label.to_string(),
+            _ => abbreviate(label),
+        };
+        let wrapped = |text: String| match link.is_subdomain() {
+            true => format!("({text})"),
+            false => text,
+        };
         labels.push(match destination {
-            Destination::Full => format!("({label})"),
-            _ if fits => match destination {
-                Destination::Short => format!("({label})"),
-                _ => label.to_string(),
-            },
-            Destination::Short => format!("({})", abbreviate(label)),
-            Destination::Bare => abbreviate(label),
+            Destination::Full => wrapped(label.to_string()),
+            Destination::Short => wrapped(short()),
+            Destination::Bare => short(),
+            Destination::Initial if label.chars().count() <= 4 => label.to_string(),
             Destination::Initial => label.chars().take(1).collect(),
         });
     }
@@ -200,7 +202,14 @@ pub(super) fn draw(f: &mut Frame, app: &App) {
         let selected = lights_up(entry.item, section)
             || hovered == Some(entry.item)
             || focused == Some(entry.item);
-        put_selected(f, entry.start, LOGO_ROW, &entry.label, selected);
+        let link = matches!(entry.item, NavItem::Destination(_));
+        put_styled(
+            f,
+            entry.start,
+            LOGO_ROW,
+            &entry.label,
+            label_style(selected, link),
+        );
         put(f, entry.end + 1, LOGO_ROW, "|", DIM);
     }
     for entry in &entries {
@@ -253,7 +262,7 @@ mod tests {
         };
         assert_eq!(lit(0), ["about"]);
         assert_eq!(lit(2), ["contact"]);
-        assert_eq!(lit(HIRE), ["(cv)"]);
+        assert_eq!(lit(HIRE), ["cv"]);
         assert_eq!(lit(CLICK), ["(blog)", "(gallery)"]);
         assert!(
             lit(super::super::SECTIONS).is_empty(),

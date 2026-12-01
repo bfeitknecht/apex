@@ -13,8 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Links are underlined in the dynamic version, and only the subdomains (blog, gallery) have parentheses in the top bar.
+- The 404 page is a dark checkerboard with irregular tiles. The text sits in one large black square.
+- The code is split into one module per job. All frontends decode keys into one `Command` type.
 - The docs describe the new sshmux routing: `ssh -p 2222 0xbf.ch`, any username, no password prompt.
 - Polyring: the next neighbour is `dejianzhou.com` (was `xyquadrat.ch`).
+
+### Fixed
+
+- Tab after a resize with a focused link no longer panics.
 
 ## [0.1.26] - 2026-12-01
 
