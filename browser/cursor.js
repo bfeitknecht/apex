@@ -16,9 +16,7 @@
   document.addEventListener('keydown',e=>{if(!['Shift','Control','Alt','Meta'].includes(e.key)){mouseMode=false;cursor.style.display='none';layer.dataset.clickable='false';}});
   document.addEventListener('wheel',()=>{mouseMode=false;cursor.style.display='none';},{passive:true});
   document.addEventListener('mouseleave',()=>{mouseMode=false;cursor.style.display='none';});
-  // One highlight per row, snapped to whole cells. The browser returns several
-  // rects per row with fractional edges; under an inverting backdrop filter an
-  // overlap inverts twice and a gap not at all, which drew thin vertical lines.
+  // One rect per row, snapped to cells: overlaps would invert twice.
   function selection(){
     showCursor();
     highlights.replaceChildren();

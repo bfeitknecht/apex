@@ -1,9 +1,4 @@
-# The definition of who this site is about.
-#
-# The dynamic version reads this file at build time (`src/content.rs`) and the
-# static version reads it too (`static/index.typ`). No other file holds a copy of
-# these facts. A changed link here reaches both versions, and every frontend of
-# the dynamic one (browser, ssh, native).
+# Read by both versions: `src/content.rs` and `static/index.typ`.
 
 name = "Basil Feitknecht"
 email = "io+www@0xbf.ch"
@@ -24,22 +19,18 @@ BSc Computer Science ETH Zürich. Programming languages, formal methods,
 information security, computer systems and networks, machine learning.
 '''
 
-# The paragraph that both versions share. The dynamic version lowercases it at
-# load (`about_terminal` in `src/content.rs`), the static one prints it as written.
 about = '''
 My interests span wide and deep. From computer science (both in theory and practice)
 to math, music, and sports. I like to learn, and I like to teach.
 I want to understand how things work and make them better.
 '''
 
-# The dynamic version adds one extra line to the hero block.
 intro = ["student. teacher. artist. engineer. generalist."]
 
 # The "hire me" section of the dynamic version. The word "cv" links to the cv.
 hire = "I am looking for work. Check out my CV."
 
-# The destinations in the top bar of the dynamic version, in order. The static
-# version prints the same three links in the same order, so both show one set.
+# The destinations, in display order.
 [[link]]
 label = "cv"
 url = "https://0xbf.ch/cv"

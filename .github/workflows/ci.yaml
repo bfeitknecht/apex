@@ -1,9 +1,6 @@
 name: CI
 
 on:
-  # One branch carries the site: `master`, the default branch. Neither `main` nor
-  # `rework` exists any more. A trigger that named them meant that CI never ran on
-  # a push.
   push:
     branches: [master]
   pull_request:
@@ -17,7 +14,6 @@ jobs:
   rust:
     runs-on: ubuntu-latest
     env:
-      # Plain text in the log and in the annotations below.
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@v7
@@ -34,8 +30,6 @@ jobs:
           cargo clippy --all-targets --features ssh -- -D warnings 2>&1 | tee clippy.log
       - name: Report the lint errors
         if: failure()
-        # The job log lives in storage that some clients cannot read.
-        # Annotations are readable through the API, so repeat the error lines here.
         run: |
           echo "::error::clippy.log: $(wc -c < clippy.log 2>/dev/null || echo 0) bytes, $(wc -l < clippy.log 2>/dev/null || echo 0) lines"
           echo "::error::$(rustc --version 2>&1) | $(cargo --version 2>&1)"
@@ -58,15 +52,11 @@ jobs:
         run: |
           set -eu
           trunk build --release
-          # The names are stable (`filehash = false`), because the static version comes from
-          # Typst and already refers to them.
           test -f dist/apex.js
           test -f dist/apex_bg.wasm
           test -f dist/boot.js
           test -f dist/dynamic.css
           test -f dist/cursor.js
-          # Flat in the document root, where the bare @font-face URLs of dynamic.css
-          # look for them.
           test -f dist/NotoSansKhmer-Regular.ttf
           test -f dist/Unifont-17.0.05.otf
           test -f dist/UNICODE-LICENSE.txt
@@ -84,8 +74,6 @@ jobs:
             --root . static/site.typ public 2>&1 | tee static.log
       - name: Report the build errors
         if: failure()
-        # The job log lives in storage that some clients cannot read.
-        # Annotations are readable through the API, so repeat the error lines here.
         run: |
           grep -a -i "error" static.log 2>/dev/null | head -12 | while IFS= read -r line; do
             echo "::error::${line//%/%25}"
@@ -107,23 +95,16 @@ jobs:
           test -f public/cv.pdf
           test -f public/assets/commit-mono-digits.woff
           grep -q 'src="/boot.js"' public/index.html
-          # The CSS is inline, and the elements of the dynamic version come from boot.js.
           if grep -q -e 'rel="stylesheet"' -e 'id="dynamic-shell"' public/index.html public/404.html; then
             exit 1
           fi
           grep -q 'shell.id = "dynamic-shell"' browser/boot.js
-          # Both ways between the versions: a link back to / here, `</>` in the dynamic one.
           grep -q '<a href="/">dynamic version</a>' public/index.html
-          # The three destinations.
           grep -q '>cv</a>' public/index.html
           grep -q '>blog</a>' public/index.html
           grep -q '>gallery</a>' public/index.html
-          # The CV is emitted byte for byte, not re-encoded.
           cmp content/cv.pdf public/cv.pdf
       - name: The static version lists what the dynamic one lists
-        # Both versions read `content/projects.toml` at build time. This check
-        # compares the rendered order with the file, so a renderer that sorts,
-        # drops or duplicates an entry fails the build.
         run: |
           python3 - <<'CHECK'
           import pathlib, re, tomllib

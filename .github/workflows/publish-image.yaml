@@ -17,7 +17,6 @@ jobs:
       packages: write
     uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@master
     with:
-      # The cluster nodes are arm64 only; the amd64 leg would never be pulled.
       platforms: linux/arm64
 
   release:
@@ -36,8 +35,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          # The notes are the section of CHANGELOG.md for the version in
-          # Cargo.toml, which the tag already matched.
           tag="${GITHUB_REF_NAME}"
           just release --notes > release-notes.md
           cat >> release-notes.md <<'EOF'
