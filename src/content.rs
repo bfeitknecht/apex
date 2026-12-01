@@ -12,6 +12,14 @@ pub struct Link {
     pub url: &'static str,
 }
 
+impl Link {
+    /// Whether the URL is on a subdomain of this site.
+    pub fn is_subdomain(&self) -> bool {
+        let host = |url: &'static str| url.split('/').nth(2).unwrap_or_default();
+        host(self.url).ends_with(&format!(".{}", host(SITE_URL)))
+    }
+}
+
 /// A project in the form that the terminal needs: one line, no final period.
 #[derive(Clone, Copy, Debug)]
 pub struct Project {
@@ -237,6 +245,16 @@ mod tests {
                 link.label
             );
         }
+    }
+
+    #[test]
+    fn only_other_hosts_of_the_site_are_subdomains() {
+        let is_subdomain = |url| Link { label: "", url }.is_subdomain();
+        assert!(is_subdomain("https://blog.0xbf.ch/posts"));
+        assert!(!is_subdomain("https://0xbf.ch/cv"));
+        assert!(!is_subdomain("https://github.com/0xbf.ch"));
+        assert!(!is_subdomain("https://not0xbf.ch"));
+        assert!(!is_subdomain(""));
     }
 
     #[test]

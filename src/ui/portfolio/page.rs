@@ -167,8 +167,13 @@ fn projects(page: &mut Builder, profile: &Profile) {
         let indent = " ".repeat(5);
         let text = format!("{}{summary} \\", project.name);
         for (line, part) in page.wrap(&text, number.len()).into_iter().enumerate() {
-            let prefix = if line == 0 { &number } else { &indent };
-            page.link_row(format!("{prefix}{part}"), project.url);
+            if line == 0 {
+                page.link_row(format!("{number}{part}"), project.url);
+            } else {
+                let end = indent.len() + part.chars().count();
+                page.link(indent.len(), end, project.url);
+                page.row(format!("{indent}{part}"));
+            }
         }
     }
 }

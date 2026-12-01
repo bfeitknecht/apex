@@ -34,11 +34,14 @@ src/
 ├── bin/ssh.rs         ssh         SSH server entry point (feature `ssh`)
 ├── lib.rs             module map
 ├── content.rs         reads content/ and freezes it to &'static
-├── app/               state: view, selection, scroll, keys, pointer, tick
-├── ui/                rendering: &App → cells (draw, nav, portfolio,
-│                      document, visuals, theme)
-├── visuals/           simulations: lichen, unicode, fractal, crash
-└── frontends/         browser, ssh, native
+├── app/               state: mod (views, scroll, tick), input (Command, keys),
+│                      focus (Tab order, Enter), pointer (hover, click), clock
+├── ui/                rendering, one module per screen: nav, portfolio/ (page
+│                      layout, footer), document, help, menu, unicode, visuals;
+│                      theme and text are shared helpers
+├── visuals/           simulations: lichen, unicode, fractal, crash; pacer (speed)
+└── frontends/         native; ssh/ (settings, decoder, session);
+                       browser/ (keyboard, pointer, wheel, touch, events, surfaces/)
 static/                the static version: Typst sources and the favicon
 browser/               the browser frontend's shell: dynamic.html (Trunk entry),
                        boot.js, dynamic.css, cursor.js
@@ -132,7 +135,7 @@ in an SSH session. Pointer input repeats the keyboard.
 ```
 
 When you leave a view, the dynamic version returns to the portfolio section, the scroll
-position and the focused link that opened it (`App::previous`,
+position and the focused link that opened it (`App::back`,
 `App::document_scroll`).
 
 ### Keys
@@ -162,8 +165,8 @@ display.
 Hover reports the item under the cursor (nav item, link, menu entry or visual)
 and `click` activates it. Both use `App::hover`, `App::clear_hover` and
 `App::click`, so the browser and a terminal with mouse reporting share one hit
-test: `ui::nav_ranges` for the top bar, `PortfolioPage::links` for the portfolio and
-`ui::visual_ranges` for the hidden menu.
+test, `App::target_at`: `ui::nav_item_at` for the top bar, `PortfolioPage::link_at`
+for the portfolio and `ui::visual_ranges` for the hidden menu.
 
 The browser handles text selection natively. A mirrored text layer sits at the
 same cell positions, so selection, copy and the browser search work. Cell
@@ -174,8 +177,8 @@ the selection is one rect per row, snapped to whole cells.
 ### Boundaries
 
 - Every view is a `View` variant and every transition is an `App` method. A
-  frontend only decodes input and calls the method.
-- Links come from `content` and carry a `LinkKind`. The terminal shows the
+  frontend only decodes input into a `Command` (or a pointer call).
+- Links come from `content` and carry a `LinkTarget`. The terminal shows the
   destination next to the focused link. The browser opens the link.
 - Reduced motion: `tick` is the only clock. A frontend that does not call it, or
   calls it with `0`, stops lichen, fractal and crash and changes no state.
@@ -186,7 +189,7 @@ the selection is one rect per row, snapped to whole cells.
 built-in functions `document(path, …)` and `asset(path, data)`; no package is
 involved. It is plain HTML with a little CSS, inlined in a `<style>` element:
 `site.css` on every page (Helvetica Neue, with tracking), and `404.css` on the
-404 page (a checkerboard, `404` in Commit Mono). The 404 page loads
+404 page (an irregular checkerboard, `404` in Commit Mono). The 404 page loads
 `assets/commit-mono-digits.woff`, a subset of Commit Mono with only the digits.
 
 | File | Holds |

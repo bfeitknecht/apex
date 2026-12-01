@@ -7,6 +7,10 @@ body {
   letter-spacing: 0.02em;
 }
 
+a {
+  text-decoration: underline;
+}
+
 pre {
   letter-spacing: 0;
 }
