@@ -122,6 +122,17 @@ impl Unicode {
         self.cursor = self.cursor.saturating_sub(1);
     }
 
+    /// Move by `delta` specimens, at most eight at once.
+    pub fn walk(&mut self, delta: i32) {
+        for _ in 0..delta.unsigned_abs().min(8) {
+            if delta > 0 {
+                self.next();
+            } else {
+                self.previous();
+            }
+        }
+    }
+
     /// Drop the history after the cursor and sample a fresh specimen.
     pub fn shuffle(&mut self) {
         self.history.truncate(self.cursor + 1);

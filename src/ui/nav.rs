@@ -4,10 +4,21 @@
 //! from `content`, so a renamed link in `content/profile.toml` renames the top
 //! bar too.
 
+use ratatui::style::Modifier;
+use ratatui::Frame;
+
+use super::portfolio::{CLICK, HIRE};
+use super::theme::{
+    hyperlink, put, put_selected, put_styled, ruler, text_style, DIM, MUTED, SHOW_URLS, WHITE,
+};
+use crate::app::{App, Focus, Target};
 use crate::content;
 
+/// Sections that have a label in the bar.
+const TAB_COUNT: usize = 3;
+
 /// Section label sets, widest first.
-const SECTIONS: [[&str; 3]; 4] = [
+const SECTIONS: [[&str; TAB_COUNT]; 4] = [
     ["about", "projects", "contact"],
     ["about", "proj", "cont"],
     ["abt", "prj", "cnt"],
@@ -79,53 +90,137 @@ fn tier_labels(sections: usize, destination: Destination) -> Vec<String> {
     labels
 }
 
-/// Every label in the top bar for the inner width `inner` (= width - 4):
-/// three sections, then the destinations.
-pub(super) fn nav_labels(inner: usize) -> Vec<String> {
-    let width = inner + 4;
-    for (sections, destination) in TIERS {
-        let labels = tier_labels(sections, destination);
-        // The bar starts at column 7; every label adds ` | ` after it.
-        let end = 7 + labels
-            .iter()
-            .map(|label| label.chars().count() + 3)
-            .sum::<usize>()
-            - 2;
-        if end < width {
-            return labels;
-        }
-    }
-    tier_labels(3, Destination::Initial)
+/// The row and the columns of the logo, and the rows above the page.
+pub const LOGO_ROW: usize = 1;
+pub const LOGO_COLUMNS: std::ops::Range<usize> = 2..4;
+pub const HEADER_ROWS: usize = 3;
+
+/// The first label starts here, and ` | ` follows every label.
+const FIRST_COLUMN: usize = 7;
+const SEPARATOR: usize = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavItem {
+    /// A portfolio section.
+    Section(usize),
+    /// Index into `content::profile().links`.
+    Destination(usize),
 }
 
-/// Start and end columns of every label in the top bar.
-pub fn nav_ranges(w: usize) -> Vec<(usize, usize)> {
-    let inner = w.saturating_sub(4);
-    let mut x = 7;
-    nav_labels(inner)
-        .iter()
-        .map(|label| {
-            let start = x;
-            x += label.chars().count() + 3;
-            (start, start + label.chars().count())
+/// A label in the top bar and its columns.
+#[derive(Clone, Debug)]
+pub struct NavEntry {
+    pub item: NavItem,
+    pub label: String,
+    pub start: usize,
+    pub end: usize,
+}
+
+/// The entries of the first tier that fits `width`.
+pub fn nav_entries(width: usize) -> Vec<NavEntry> {
+    TIERS
+        .into_iter()
+        .map(|(sections, destination)| lay_out(tier_labels(sections, destination)))
+        .find(|entries| entries.last().is_some_and(|last| last.end + 1 < width))
+        .unwrap_or_else(|| lay_out(tier_labels(3, Destination::Initial)))
+}
+
+fn lay_out(labels: Vec<String>) -> Vec<NavEntry> {
+    let mut start = FIRST_COLUMN;
+    labels
+        .into_iter()
+        .enumerate()
+        .map(|(index, label)| {
+            let end = start + label.chars().count();
+            let item = match index.checked_sub(TAB_COUNT) {
+                Some(slot) => NavItem::Destination(slot),
+                None => NavItem::Section(index),
+            };
+            let entry = NavEntry {
+                item,
+                label,
+                start,
+                end,
+            };
+            start = end + SEPARATOR;
+            entry
         })
         .collect()
 }
 
-/// Whether top-bar entry `nav` lights up for portfolio section `section`:
-/// the three section names for their own sections, (cv) for "hire me", and
-/// the other destinations (blog, gallery) together for "click them".
-pub(super) fn nav_highlights(section: usize, nav: usize) -> bool {
-    if nav < 3 {
-        return nav == section;
+/// The entry at column `x`.
+pub fn nav_item_at(width: usize, x: usize) -> Option<NavItem> {
+    nav_entries(width)
+        .into_iter()
+        .find(|entry| (entry.start..entry.end).contains(&x))
+        .map(|entry| entry.item)
+}
+
+/// Whether `item` lights up while `section` is in view: "hire me" lights cv,
+/// "click them" lights the other destinations.
+fn lights_up(item: NavItem, section: usize) -> bool {
+    match item {
+        NavItem::Section(index) => index == section,
+        NavItem::Destination(slot) => {
+            let cv = content::profile().links[slot].label == "cv";
+            match section {
+                HIRE => cv,
+                CLICK => !cv,
+                _ => false,
+            }
+        }
     }
-    let Some(link) = content::profile().links.get(nav - 3) else {
-        return false;
+}
+
+/// The logo, the top bar and the rule under it.
+pub(super) fn draw(f: &mut Frame, app: &App) {
+    let width = f.area().width as usize;
+    let mut logo = text_style(WHITE).add_modifier(Modifier::REVERSED | Modifier::BOLD);
+    if app.focus == Some(Focus::Logo) {
+        logo = logo.add_modifier(Modifier::UNDERLINED);
+    }
+    if width > LOGO_COLUMNS.end - 1 {
+        put_styled(f, LOGO_COLUMNS.start, LOGO_ROW, "^@", logo);
+    }
+    put(f, FIRST_COLUMN - 2, LOGO_ROW, "|", DIM);
+
+    // The focused logo also lights the first section.
+    let focused = match app.focus {
+        Some(Focus::Logo) => Some(NavItem::Section(0)),
+        Some(Focus::Destination(slot)) => Some(NavItem::Destination(slot)),
+        _ => None,
     };
-    match section {
-        3 => link.label == "cv",
-        4 => link.label != "cv",
-        _ => false,
+    let hovered = match app.hovered {
+        Some(Target::Nav(item)) => Some(item),
+        _ => None,
+    };
+    let entries = nav_entries(width);
+    let section = app.nav_index();
+    for entry in &entries {
+        let selected = lights_up(entry.item, section)
+            || hovered == Some(entry.item)
+            || focused == Some(entry.item);
+        put_selected(f, entry.start, LOGO_ROW, &entry.label, selected);
+        put(f, entry.end + 1, LOGO_ROW, "|", DIM);
+    }
+    for entry in &entries {
+        if let NavItem::Destination(slot) = entry.item {
+            let url = content::profile().links[slot].url;
+            if SHOW_URLS && focused.or(hovered) == Some(entry.item) {
+                put(f, 8, HEADER_ROWS, url, MUTED);
+            }
+            hyperlink(
+                f,
+                entry.start,
+                LOGO_ROW,
+                entry.end - entry.start,
+                &content::absolute(url),
+            );
+        }
+    }
+    if width > 4 {
+        let marks = std::iter::once(4).chain(entries.iter().map(|entry| entry.end));
+        put(f, 1, 2, &ruler(width - 1, marks), DIM);
     }
 }
 
@@ -148,22 +243,32 @@ mod tests {
     }
 
     #[test]
-    fn sections_light_up_their_top_bar_entries() {
-        let labels: Vec<&str> = content::profile().links.iter().map(|l| l.label).collect();
-        let lit = |section: usize| -> Vec<usize> {
-            (0..3 + labels.len())
-                .filter(|&nav| nav_highlights(section, nav))
+    fn sections_light_up_their_entries() {
+        let lit = |section: usize| -> Vec<String> {
+            nav_entries(120)
+                .into_iter()
+                .filter(|entry| lights_up(entry.item, section))
+                .map(|entry| entry.label)
                 .collect()
         };
-        assert_eq!(lit(0), [0]);
-        assert_eq!(lit(2), [2]);
-        let cv = 3 + labels.iter().position(|l| *l == "cv").unwrap();
-        assert_eq!(lit(3), [cv]);
-        let others: Vec<usize> = (0..labels.len())
-            .filter(|&i| labels[i] != "cv")
-            .map(|i| 3 + i)
-            .collect();
-        assert_eq!(lit(4), others);
-        assert!(lit(5).is_empty(), "visuals menu lights nothing");
+        assert_eq!(lit(0), ["about"]);
+        assert_eq!(lit(2), ["contact"]);
+        assert_eq!(lit(HIRE), ["(cv)"]);
+        assert_eq!(lit(CLICK), ["(blog)", "(gallery)"]);
+        assert!(
+            lit(super::super::SECTIONS).is_empty(),
+            "the hidden menu lights nothing"
+        );
+    }
+
+    #[test]
+    fn entries_hit_their_own_columns() {
+        for width in 0..140 {
+            for entry in nav_entries(width) {
+                assert_eq!(nav_item_at(width, entry.start), Some(entry.item));
+                assert_eq!(nav_item_at(width, entry.end - 1), Some(entry.item));
+                assert_eq!(nav_item_at(width, entry.end), None);
+            }
+        }
     }
 }

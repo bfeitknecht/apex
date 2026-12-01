@@ -2,8 +2,12 @@
 //! Canvas 2D and DOM as fallbacks. Two extra canvases enlarge the colony and the
 //! Unicode specimen beyond the character cells.
 
-mod input;
+mod events;
+mod keyboard;
+mod pointer;
 mod surfaces;
+mod touch;
+mod wheel;
 
 use std::cell::RefCell;
 use std::io;
@@ -90,9 +94,13 @@ where
     let mut terminal = Terminal::new(backend)?;
     let (cell_width, cell_height) = terminal.backend().cell_size_css_px();
     surfaces::set_cell_size(cell_width as f64, cell_height as f64);
-    input::install(&mut terminal, &window, &document, state.clone())?;
+    pointer::install(&mut terminal, &document, &state);
+    keyboard::install(&window, &state)?;
+    wheel::install(&window, &state);
+    touch::install(&window, &state);
+    pointer::focus_canvas(&document);
 
-    let mut colony_surface = LichenSurface::new(&document);
+    let colony_surface = LichenSurface::new(&document);
     let mut glyph_surface = GlyphSurface::new(&document);
     let mut mirror = TextMirror::new(&document);
     let fonts = FontCache::default();
@@ -136,7 +144,7 @@ where
         mirror.set_visible(app.view != View::Lichen || app.help);
         mirror.sync(frame, viewport);
 
-        glyph_surface.set_visible(app.is_unicode() && !app.help);
+        glyph_surface.set_visible(app.view == View::Unicode && !app.help);
         if let Some(unicode) = app.unicode.as_ref() {
             glyph_surface.paint(unicode, status, area, viewport);
         }
@@ -148,7 +156,7 @@ where
 
         colony_surface.set_visible(app.view == View::Lichen && !app.help);
         if app.view == View::Lichen {
-            colony_surface.paint(&app.lichen, app.lichen_pixelation, columns, rows, cell_size);
+            colony_surface.paint(&app.lichen, columns, rows, cell_size);
         }
     });
     Ok(())
@@ -159,7 +167,7 @@ where
 /// If there is no previous specimen, the browser shows the hidden menu for that
 /// frame and not an empty canvas.
 fn settle_specimen(app: &mut App, status: FontStatus, held: &mut Option<char>) -> FontStatus {
-    if !app.is_unicode() || app.help {
+    if app.view != View::Unicode || app.help {
         return status;
     }
     match status {

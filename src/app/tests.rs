@@ -33,20 +33,20 @@ fn line_keys_and_hover_hit_testing() {
     assert_eq!(app.scroll_offset, 1);
     app.key('k');
     assert_eq!(app.scroll_offset, 0);
-    let nav_x = ui::nav_ranges(80)[1].0;
+    let nav_x = ui::nav_entries(80)[1].start;
     assert!(app.hover(nav_x, 1));
-    assert_eq!(app.hovered_nav, Some(1));
+    assert_eq!(app.hovered, Some(Target::Nav(ui::NavItem::Section(1))));
     app.click(nav_x, 1);
     assert_eq!(app.nav_index(), 1);
     let page = ui::portfolio_page(80, 24);
     let link = &page.links[0];
     let (x, y) = (8 + link.start, 4 + link.row - app.scroll_offset);
     assert!(app.hover(x, y));
-    assert_eq!(app.hovered_link, Some(0));
+    assert_eq!(app.hovered, Some(Target::Link(0)));
     app.click(x, y);
-    assert_eq!(app.focused_link, Some(0));
+    assert_eq!(app.focus, Some(Focus::Link(0)));
     app.clear_hover();
-    assert_eq!(app.hovered_link, None);
+    assert_eq!(app.hovered, None);
     assert!(!app.hover(2, 3));
     app.key('G');
     assert!(app.scroll_offset > 0);
@@ -59,11 +59,11 @@ fn line_keys_and_hover_hit_testing() {
 fn mouse_navigation_and_links() {
     let mut app = App::new();
     app.resize(80, 24);
-    let x = ui::nav_ranges(80)[2].0;
+    let x = ui::nav_entries(80)[2].start;
     app.click(x, 1);
     assert_eq!(app.nav_index(), 2);
     app.focus_link(false);
-    assert_eq!(app.focused_nav, Some(0));
+    assert_eq!(app.focus, Some(Focus::Logo));
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn external_navigation_is_clickable_and_keyboard_focusable() {
     let mut app = App::new();
     app.resize(100, 24);
     for (index, link) in content::profile().links.iter().enumerate() {
-        let x = ui::nav_ranges(100)[index + 3].0;
+        let x = ui::nav_entries(100)[index + 3].start;
         assert_eq!(app.click(x, 1), Some(link.url));
     }
     app.select_section(0);
@@ -81,7 +81,7 @@ fn external_navigation_is_clickable_and_keyboard_focusable() {
         assert_eq!(app.activate(), Some(link.url));
     }
     app.focus_link(false);
-    assert!(app.focused_link.is_some());
+    assert!(matches!(app.focus, Some(Focus::Link(_))));
 }
 
 #[test]
@@ -125,21 +125,21 @@ fn crash_is_a_menu_entry_like_the_others() {
     assert!(painted, "the sweep writes into video memory");
 
     app.key('-');
-    assert_eq!(app.crash.period_ms(), 32);
+    assert_eq!(app.crash.pacer.period_ms(), 32);
     app.key('+');
     app.key('+');
-    assert_eq!(app.crash.period_ms(), 8);
+    assert_eq!(app.crash.pacer.period_ms(), 8);
     for _ in 0..8 {
         app.key('+');
     }
-    assert_eq!(app.crash.period_ms(), 1);
+    assert_eq!(app.crash.pacer.period_ms(), 1);
     for _ in 0..12 {
         app.key('-');
     }
-    assert_eq!(app.crash.period_ms(), 256);
+    assert_eq!(app.crash.pacer.period_ms(), 256);
     assert!(app.tick(256), "the slowest speed still advances");
     app.key('0');
-    assert_eq!(app.crash.period_ms(), 16);
+    assert_eq!(app.crash.pacer.period_ms(), 16);
     app.key(' ');
     assert!(!app.tick(100), "a paused sweep does not advance");
     app.key(' ');
@@ -148,7 +148,7 @@ fn crash_is_a_menu_entry_like_the_others() {
     app.key('+');
     app.key('r');
     assert_eq!(app.crash.cell(0, 0), blank, "reset starts over");
-    assert_eq!(app.crash.period_ms(), 8, "reset keeps the speed");
+    assert_eq!(app.crash.pacer.period_ms(), 8, "reset keeps the speed");
     app.back();
     assert_eq!(app.view, View::Visuals);
 }
@@ -171,7 +171,7 @@ fn every_visual_is_reachable_from_the_menu() {
 fn logo_keyboard_gesture_and_fractal_controls() {
     let mut app = App::new();
     app.focus_link(false);
-    assert_eq!(app.focused_nav, Some(0));
+    assert_eq!(app.focus, Some(Focus::Logo));
     for _ in 0..3 {
         app.activate();
     }
@@ -208,15 +208,12 @@ fn footer_documents_open_inside_the_terminal_and_return() {
         app.key('G');
         let original_scroll = app.scroll_offset;
         let page = ui::portfolio_page(width as usize, height as usize);
-        for (kind, document) in [
-            (ui::LinkKind::Age, Document::Age),
-            (ui::LinkKind::Pgp, Document::Pgp),
-            (ui::LinkKind::Me, Document::Me),
-        ] {
+        for document in [Document::Age, Document::Pgp, Document::Me] {
+            let target = ui::LinkTarget::Document(document);
             let index = page
                 .links
                 .iter()
-                .position(|link| link.kind == kind)
+                .position(|link| link.target == target)
                 .unwrap();
             let link = &page.links[index];
             let y = 4 + link.row - original_scroll;
@@ -232,7 +229,7 @@ fn footer_documents_open_inside_the_terminal_and_return() {
             app.back();
             assert_eq!(app.scroll_offset, original_scroll);
             assert!(matches!(app.view, View::Portfolio(_)));
-            app.focused_link = Some(index);
+            app.focus = Some(Focus::Link(index));
             assert_eq!(app.activate(), None);
             assert_eq!(app.view, View::Document(document));
             app.back();
@@ -252,26 +249,26 @@ fn lichen_controls_work_inside_a_session() {
     }
     let (width, height) = app.lichen.size();
     assert_eq!(
-        app.lichen_pixelation,
+        app.lichen.pixelation(),
         width.max(height).next_power_of_two().trailing_zeros() as u8
     );
     app.key('-');
-    assert_eq!(app.lichen_interval_ms, 132);
+    assert_eq!(app.lichen.pacer.period_ms(), 132);
     app.key('+');
-    assert_eq!(app.lichen_interval_ms, 66);
+    assert_eq!(app.lichen.pacer.period_ms(), 66);
     app.key('+');
-    assert!(app.lichen_interval_ms < 66);
+    assert!(app.lichen.pacer.period_ms() < 66);
     app.key('+');
     app.key('+');
     app.key('+');
-    assert_eq!(app.lichen_interval_ms, 4);
+    assert_eq!(app.lichen.pacer.period_ms(), 4);
     assert!(app.tick(16), "four generations at a 4 ms interval");
-    app.paused = true;
+    app.key(' ');
     assert!(!app.tick(100), "paused colonies do not advance");
-    app.paused = false;
+    app.key(' ');
     assert!(app.tick(1000), "catch-up is capped, not skipped");
     app.key('0');
-    assert_eq!(app.lichen_interval_ms, 66);
+    assert_eq!(app.lichen.pacer.period_ms(), 66);
     app.back();
     assert_eq!(app.view, View::Visuals);
 }
@@ -290,6 +287,17 @@ fn unicode_navigates_only_once_opened() {
     assert!(app.unicode.is_some());
     app.key('r');
     app.navigate(-2);
+}
+
+#[test]
+fn a_resize_with_a_focused_link_keeps_tab_working() {
+    let mut app = App::new();
+    app.resize(20, 24);
+    app.focus_link(true);
+    app.resize(120, 24);
+    app.focus_link(true);
+    app.focus_link(false);
+    assert!(app.focus.is_some());
 }
 
 /// The bytes that a crossterm terminal (native, or SSH) receives for one frame.

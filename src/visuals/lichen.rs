@@ -3,8 +3,17 @@
 //! The grid holds one energy value per cell. At each generation the simulation
 //! decays random occupied cells and gives their orthogonal neighbours the
 //! maximum energy. This rule produces the spreading, coral-like growth.
-//! `ui::visuals` renders it for terminals, and `frontends::browser` renders it for
-//! the browser canvas.
+
+use super::pacer::{Pacer, Speeds};
+
+const SPEEDS: Speeds = Speeds {
+    default: 66,
+    fastest: 4,
+    slowest: 1056,
+};
+
+/// Generations run at most in one frame.
+const MAX_CATCH_UP: u64 = 8;
 
 /// Grid the colony starts with; it is resized to the viewport when opened.
 const DEFAULT_WIDTH: usize = 320;
@@ -33,6 +42,9 @@ pub struct Lichen {
     energy: Vec<u8>,
     rng: u64,
     ticks: u64,
+    pub pacer: Pacer,
+    /// Display zoom: one pixel covers `1 << pixelation` cells.
+    pixelation: u8,
 }
 
 impl Lichen {
@@ -44,7 +56,30 @@ impl Lichen {
             energy: vec![0; DEFAULT_WIDTH * DEFAULT_HEIGHT],
             rng: seed | 1,
             ticks: 0,
+            pacer: Pacer::new(SPEEDS),
+            pixelation: 0,
         }
+    }
+
+    pub fn pixelation(&self) -> u8 {
+        self.pixelation
+    }
+
+    /// Change the display zoom, up to one pixel for the whole grid.
+    pub fn pixelate(&mut self, delta: i32) {
+        let longest = self.width.max(self.height).max(1);
+        let max = longest.next_power_of_two().trailing_zeros() as i32;
+        self.pixelation = (self.pixelation as i32 + delta).clamp(0, max) as u8;
+    }
+
+    /// Advance by wall-clock time. Returns `true` when a new frame is due.
+    pub fn advance(&mut self, elapsed_ms: u64) -> bool {
+        let backlog = self.pacer.period_ms() * MAX_CATCH_UP;
+        let generations = self.pacer.steps(elapsed_ms, backlog);
+        for _ in 0..generations {
+            self.step();
+        }
+        generations > 0
     }
 
     /// Current grid size in cells.
@@ -57,6 +92,21 @@ impl Lichen {
     /// `index` must be within the grid, in row-major order.
     pub fn display_value(&self, index: usize) -> u8 {
         (self.energy[index] as u16 * 255 / DISPLAY_DIVISOR) as u8
+    }
+
+    /// Grey levels at the display zoom, row by row. Each pixel takes the maximum
+    /// of its cells, so a single spore stays visible.
+    pub fn pooled(&self) -> Vec<u8> {
+        let factor = 1usize << self.pixelation;
+        let columns = self.width.div_ceil(factor);
+        let mut pooled = vec![0; columns * self.height.div_ceil(factor)];
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let level = &mut pooled[(y / factor) * columns + x / factor];
+                *level = (*level).max(self.display_value(y * self.width + x));
+            }
+        }
+        pooled
     }
 
     /// Grow or shrink the grid, keeping the existing colony centred.
