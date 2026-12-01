@@ -1,0 +1,36 @@
+@font-face {
+  font-family: "Commit Mono";
+  src: url("/assets/commit-mono-digits.woff") format("woff");
+}
+
+html {
+  background: #000;
+}
+
+body {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  margin: 0;
+  background: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 96px 96px;
+  color: #fff;
+  text-align: center;
+  isolation: isolate;
+}
+
+body > * {
+  mix-blend-mode: difference;
+}
+
+h1 {
+  margin: 0;
+  font-family: "Commit Mono", monospace;
+  font-size: clamp(6rem, 25vw, 16rem);
+  font-weight: normal;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+a {
+  color: inherit;
+}

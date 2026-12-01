@@ -2,7 +2,7 @@
 
 The personal site at `0xbf.ch`. One URL, two versions and one set of content:
 
-- **static**: plain HTML without CSS, built by Typst from `static/`.
+- **static**: plain HTML with a little inline CSS, built by Typst from `static/`.
 - **dynamic**: a Ratatui program (`src/`) with three frontends: browser,
   ssh and native.
 
@@ -60,7 +60,7 @@ src/                the dynamic version (see docs/architecture.md)
   ui/               rendering: &App → cells, hit ranges
   visuals/          simulations: lichen, unicode, fractal, crash
   frontends/        browser, ssh, native
-static/             the static version: Typst sources (no stylesheet) and the
+static/             the static version: Typst sources, inline CSS and the
                     favicon (docs/architecture.md)
 browser/            the shell of the dynamic version in the browser:
                     dynamic.html (Trunk entry), boot.js, dynamic.css, cursor.js
