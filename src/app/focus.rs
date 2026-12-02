@@ -104,7 +104,7 @@ impl App {
     /// The logo goes to the top, and to the hidden menu on the third tap.
     pub(super) fn activate_logo(&mut self) {
         if self.logo.tap(super::clock::now_ms()) {
-            self.select_section(ui::SECTIONS);
+            self.select_section(ui::section_count());
         } else {
             self.select_section(0);
             self.focus = Some(Focus::Logo);

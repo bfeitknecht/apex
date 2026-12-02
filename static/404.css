@@ -3,6 +3,16 @@
   src: url("/assets/commit-mono-digits.woff") format("woff");
 }
 
+@font-face {
+  font-family: "Apex Fraktur Digits";
+  src: url("/assets/fraktur-digits.woff") format("woff");
+}
+
+@font-face {
+  font-family: "Apex Pixel Digits";
+  src: url("/assets/pixel-digits.woff") format("woff");
+}
+
 html {
   background: #000;
 }
@@ -44,6 +54,33 @@ h1 {
   font-weight: bold;
   letter-spacing: 0;
   line-height: 1;
+  animation: typefaces 4.2s step-end infinite;
+}
+
+/* Mostly Commit Mono, with flickers of other faces. */
+@keyframes typefaces {
+  0%, 100% { font-family: "Commit Mono", monospace; }
+  18% { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  20% { font-family: "Commit Mono", monospace; }
+  31% { font-family: Georgia, "Times New Roman", serif; }
+  33% { font-family: "Apex Fraktur Digits", serif; }
+  35% { font-family: Georgia, "Times New Roman", serif; }
+  38% { font-family: "Commit Mono", monospace; }
+  55% { font-family: "Comic Sans MS", "Comic Sans", "Chalkboard SE", cursive; }
+  58% { font-family: "Commit Mono", monospace; }
+  71% { font-family: "Apex Pixel Digits", monospace; }
+  73% { font-family: "Apex Fraktur Digits", serif; }
+  75% { font-family: "Apex Pixel Digits", monospace; }
+  79% { font-family: "Commit Mono", monospace; }
+  90% { font-family: Didot, "Bodoni 72", serif; }
+  91% { font-family: "Courier New", monospace; }
+  92% { font-family: "Commit Mono", monospace; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  h1 {
+    animation: none;
+  }
 }
 
 a {

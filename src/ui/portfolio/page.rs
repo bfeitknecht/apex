@@ -3,14 +3,16 @@
 use std::ops::Range;
 
 use super::footer;
-use crate::content::{self, Document, Link, Profile};
-use crate::ui::text::{word_column, wrap_lines};
+use crate::content::{self, Document, Profile, Section};
+use crate::text::{word_columns, wrap_lines};
 
-/// Portfolio sections: about, projects, contact, hire me, click them. The
-/// index after the last one opens the hidden menu.
-pub const SECTIONS: usize = 5;
-pub(in crate::ui) const HIRE: usize = 3;
-pub(in crate::ui) const CLICK: usize = 4;
+/// Sections before the ones from `content`: about, projects, contact.
+pub const FIXED_SECTIONS: usize = 3;
+
+/// The number of sections. The index after the last one opens the hidden menu.
+pub fn section_count() -> usize {
+    FIXED_SECTIONS + content::profile().sections.len()
+}
 
 /// First screen row of the page.
 pub const BODY_Y: usize = 4;
@@ -62,7 +64,7 @@ impl PageRow {
 pub struct PortfolioPage {
     pub rows: Vec<PageRow>,
     /// First row of every section.
-    pub offsets: [usize; SECTIONS],
+    pub offsets: Vec<usize>,
     pub links: Vec<PageLink>,
     /// Row of the footer divider.
     pub footer_start: usize,
@@ -122,15 +124,17 @@ pub fn portfolio_page(width: usize, height: usize) -> PortfolioPage {
     let profile = content::profile();
     let viewport = height.saturating_sub(BODY_Y).max(1);
     let mut page = Builder::new(width.saturating_sub(12).max(1));
-    let offsets = [
+    let mut offsets = vec![
         page.section(|page| about(page, profile)),
         page.section(|page| projects(page, profile)),
         page.section(|page| contact(page, profile)),
-        page.section(|page| hire(page, profile)),
-        page.section(|page| click(page, profile)),
     ];
+    for section in profile.sections {
+        offsets.push(page.section(|page| prose(page, section)));
+    }
     // Every section can scroll to the top, even on a tall screen.
-    let body = (offsets[SECTIONS - 1] + viewport).saturating_sub(footer::ROWS);
+    let last = offsets.last().copied().unwrap_or_default();
+    let body = (last + viewport).saturating_sub(footer::ROWS);
     page.pad_to(body);
     let (footer_start, footer_marks) = page.footer();
     PortfolioPage {
@@ -145,10 +149,7 @@ pub fn portfolio_page(width: usize, height: usize) -> PortfolioPage {
 
 fn about(page: &mut Builder, profile: &Profile) {
     page.heading("= 0xbf.ch");
-    page.paragraph(&profile.lede.to_lowercase());
-    for line in profile.intro {
-        page.paragraph(line);
-    }
+    page.paragraph(&profile.description.to_lowercase());
     page.blank();
     page.heading(&format!("== {}!", profile.eyebrow.to_lowercase()));
     if !profile.about_terminal.is_empty() {
@@ -180,27 +181,20 @@ fn contact(page: &mut Builder, profile: &Profile) {
     }
 }
 
-fn hire(page: &mut Builder, profile: &Profile) {
-    page.heading("== hire me");
-    let cv = profile.links.iter().find(|link| is_cv(link));
-    for text in page.wrap(&profile.hire.to_lowercase(), 0) {
-        if let (Some(cv), Some(start)) = (cv, word_column(&text, "cv")) {
-            page.link(start, start + 2, cv.url);
+fn prose(page: &mut Builder, section: &Section) {
+    page.heading(&format!("== {}", section.title));
+    let mut seen = vec![0; section.links.len()];
+    for line in page.wrap(section.text, 0) {
+        for (mark, seen) in section.links.iter().zip(&mut seen) {
+            for start in word_columns(&line, mark.word) {
+                if *seen == mark.occurrence {
+                    page.link(start, start + mark.word.chars().count(), mark.url);
+                }
+                *seen += 1;
+            }
         }
-        page.row(text);
+        page.row(line);
     }
-}
-
-fn click(page: &mut Builder, profile: &Profile) {
-    page.heading("== click them");
-    for link in profile.links.iter().filter(|link| !is_cv(link)) {
-        page.link(2, 2 + link.label.chars().count(), link.url);
-        page.row(format!("- {}", link.label));
-    }
-}
-
-fn is_cv(link: &Link) -> bool {
-    link.label == "cv"
 }
 
 /// Collects rows from top to bottom. A link belongs to the row that follows it.

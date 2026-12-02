@@ -7,7 +7,7 @@
 use ratatui::style::Modifier;
 use ratatui::Frame;
 
-use super::portfolio::{CLICK, HIRE};
+use super::portfolio::FIXED_SECTIONS;
 use super::theme::{
     hyperlink, put, put_selected, put_styled, ruler, text_style, DIM, MUTED, SHOW_URLS, WHITE,
 };
@@ -158,18 +158,18 @@ pub fn nav_item_at(width: usize, x: usize) -> Option<NavItem> {
         .map(|entry| entry.item)
 }
 
-/// Whether `item` lights up while `section` is in view: "hire me" lights cv,
-/// "click them" lights the other destinations.
+/// Whether `item` lights up while `section` is in view: a section from
+/// `content` lights the destinations it links to.
 fn lights_up(item: NavItem, section: usize) -> bool {
     match item {
         NavItem::Section(index) => index == section,
         NavItem::Destination(slot) => {
-            let cv = content::profile().links[slot].label == "cv";
-            match section {
-                HIRE => cv,
-                CLICK => !cv,
-                _ => false,
-            }
+            let label = content::profile().links[slot].label;
+            let sections = content::profile().sections;
+            section
+                .checked_sub(FIXED_SECTIONS)
+                .and_then(|index| sections.get(index))
+                .is_some_and(|section| section.links.iter().any(|mark| mark.word == label))
         }
     }
 }
@@ -255,10 +255,11 @@ mod tests {
         };
         assert_eq!(lit(0), ["about"]);
         assert_eq!(lit(2), ["contact"]);
-        assert_eq!(lit(HIRE), ["cv"]);
-        assert_eq!(lit(CLICK), ["(blog)", "(gallery)"]);
+        assert_eq!(lit(3), ["cv"]);
+        assert_eq!(lit(4), ["(blog)"]);
+        assert_eq!(lit(5), ["(gallery)"]);
         assert!(
-            lit(super::super::SECTIONS).is_empty(),
+            lit(super::super::section_count()).is_empty(),
             "the hidden menu lights nothing"
         );
     }

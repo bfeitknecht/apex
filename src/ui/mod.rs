@@ -5,7 +5,6 @@ mod help;
 mod menu;
 mod nav;
 mod portfolio;
-mod text;
 mod theme;
 mod unicode;
 mod visuals;
@@ -19,7 +18,8 @@ pub use document::{document_lines, document_max_scroll};
 pub use menu::visual_ranges;
 pub use nav::{nav_entries, nav_item_at, NavEntry, NavItem, HEADER_ROWS, LOGO_COLUMNS, LOGO_ROW};
 pub use portfolio::{
-    portfolio_page, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y, FOOTER_X, SECTIONS,
+    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
+    FIXED_SECTIONS, FOOTER_X,
 };
 pub use unicode::{unicode_layout, UnicodeLayout};
 

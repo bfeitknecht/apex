@@ -159,12 +159,12 @@ impl App {
         ui::document_max_scroll(document, self.width, self.height)
     }
 
-    /// Index of the section in view, or `SECTIONS` in the menu and the visuals.
+    /// Index of the section in view, or `section_count()` in the menu and the visuals.
     pub fn nav_index(&self) -> usize {
         match self.view {
             View::Portfolio(index) => index,
             View::Document(_) => self.page().active(self.scroll_offset),
-            _ => ui::SECTIONS,
+            _ => ui::section_count(),
         }
     }
 
@@ -175,13 +175,13 @@ impl App {
         self.view = View::Portfolio(page.active(self.scroll_offset));
     }
 
-    /// Jump to a portfolio section, or open the hidden menu for `SECTIONS`.
+    /// Jump to a portfolio section, or open the hidden menu for `section_count()`.
     pub fn select_section(&mut self, index: usize) {
         self.help = false;
         self.pending_g = false;
         self.focus = None;
         self.clear_link_hover();
-        if index < ui::SECTIONS {
+        if index < ui::section_count() {
             self.set_scroll(self.page().offsets[index]);
             return;
         }
@@ -198,7 +198,7 @@ impl App {
         match self.view {
             View::Fractal => self.fractal.pan(delta as f64, 0.0),
             View::Visuals => self.move_menu(delta),
-            _ => self.select_section(shift(self.nav_index(), delta, ui::SECTIONS - 1)),
+            _ => self.select_section(shift(self.nav_index(), delta, ui::section_count() - 1)),
         }
     }
 

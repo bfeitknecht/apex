@@ -9,14 +9,18 @@ mod page;
 use ratatui::Frame;
 
 use super::nav;
-use super::theme::{hyperlink, put, put_selected, ruler, DIM, MUTED, SHOW_URLS, WHITE};
+use ratatui::style::Modifier;
+
+use super::theme::{
+    add_modifier, hyperlink, put, put_selected, ruler, DIM, MUTED, SHOW_URLS, WHITE,
+};
 use crate::app::{App, Focus, Target};
 use crate::content;
 
 pub use page::{
-    portfolio_page, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y, FOOTER_X, SECTIONS,
+    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
+    FIXED_SECTIONS, FOOTER_X,
 };
-pub(super) use page::{CLICK, HIRE};
 
 /// Column of the line that runs down the left side.
 const GUTTER_X: usize = 5;
@@ -71,6 +75,14 @@ fn draw_row(f: &mut Frame, app: &App, page: &PortfolioPage, index: usize, y: usi
             if SHOW_URLS && index < page.footer_start {
                 put(f, x + link.end + 2, y, link.target.url(), MUTED);
             }
+        }
+    }
+    // Links in the body that leave for a URL are italic.
+    if index < page.footer_start {
+        for (_, link) in links().filter(|(_, l)| matches!(l.target, LinkTarget::Url(_))) {
+            let label = row.slice(link.start, link.end);
+            let width = label.trim_end_matches(['\\', ' ']).chars().count();
+            add_modifier(f, x + link.start, y, width, Modifier::ITALIC);
         }
     }
     // Last, so that the selection style is already in the cells.

@@ -108,8 +108,8 @@ seeds and visual state.
 ## Navigation and input
 
 This document describes what the code implements. The interface has one
-portfolio page with five sections (about, projects, contact, hire me, click
-them), a document viewer, four visuals behind a hidden menu and a
+portfolio page with an about, a projects and a contact section, then one
+section per destination from `content/profile.toml`, a document viewer, four visuals behind a hidden menu and a
 help box on top (`?`, or the `?!` footer link). The same keys work in the browser, in the native terminal and
 in an SSH session. Pointer input repeats the keyboard.
 
@@ -117,7 +117,7 @@ in an SSH session. Pointer input repeats the keyboard.
 
 ```text
                  ┌─────────────── portfolio ───────────────┐
-                 │ about ⇄ projects ⇄ contact ⇄ hire ⇄ click │
+                 │ about ⇄ projects ⇄ contact ⇄ cv ⇄ blog ⇄ art │
                  └───────┬─────────────────────────┬───────┘
                          │ cv / blog / gallery      │ age, pgp, me
                          ▼                          ▼
@@ -145,7 +145,7 @@ position and the focused link that opened it (`App::back`,
 | `j` `k` / arrows / wheel / swipe | scroll a line                       | –                                                                 |
 | `d` `u` / PgDn, PgUp             | scroll half a page                  | –                                                                 |
 | `gg` / `G`, Home / End           | top / bottom                        | –                                                                 |
-| `h` `l` / `1`–`5`                | previous / next / jump to section   | choose a visual (menu only)                                       |
+| `h` `l` / `1`–`6`                | previous / next / jump to section   | choose a visual (menu only)                                       |
 | Tab / `n` `N`                    | next / previous link                | –                                                                 |
 | Enter                            | open the focused link               | open the highlighted visual                                       |
 | `-` `+`                          | –                                   | lichen / crash: speed; fractal: zoom                              |

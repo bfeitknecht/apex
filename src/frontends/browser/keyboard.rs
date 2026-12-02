@@ -10,7 +10,7 @@ use super::{open, Shared};
 use crate::app::Command;
 
 /// Character keys of the application. The browser keeps all other keys.
-const APPLICATION_KEYS: &str = "12345hjkl nNgGr-+=0?";
+const APPLICATION_KEYS: &str = "123456789hjkl nNgGr-+=0?";
 
 pub(super) fn install(window: &Window, state: &Shared) -> io::Result<()> {
     let state = state.clone();
