@@ -1,5 +1,5 @@
 //! The footer line:
-//! `age.txt | pgp.txt | << O >> | made with <3 by me. | </> | ?!`
+//! `age.txt | pgp.txt | << o >> | made with <3 by me. | </> | ?!`
 
 use super::page::{LinkTarget, PageLink};
 use crate::content::{self, Document};
@@ -19,6 +19,8 @@ struct Tier {
     pgp: &'static str,
     /// Text before the link to me, the link, and the text after it.
     me: (&'static str, &'static str, &'static str),
+    /// Previous, hub, next, and the space between them.
+    ring: (&'static str, &'static str, &'static str, &'static str),
 }
 
 /// Widest first.
@@ -27,16 +29,19 @@ const TIERS: [Tier; 3] = [
         age: "age.txt",
         pgp: "pgp.txt",
         me: ("made with <3 by ", "me", "."),
+        ring: ("<<", "o", ">>", " "),
     },
     Tier {
         age: "age",
         pgp: "pgp",
         me: ("made with <3 by ", "me", "."),
+        ring: ("<<", "o", ">>", " "),
     },
     Tier {
         age: "age",
         pgp: "pgp",
         me: ("", "<3", ""),
+        ring: ("<", "o", ">", ""),
     },
 ];
 
@@ -59,11 +64,12 @@ fn build(tier: &Tier) -> Footer {
     line.end_segment();
     line.link(tier.pgp, LinkTarget::Document(Document::Pgp));
     line.end_segment();
-    line.link("<<", LinkTarget::Url(&ring.previous));
-    line.text(" ");
-    line.link("O", LinkTarget::Url(&ring.hub));
-    line.text(" ");
-    line.link(">>", LinkTarget::Url(&ring.next));
+    let (previous, hub, next, gap) = tier.ring;
+    line.link(previous, LinkTarget::Url(&ring.previous));
+    line.text(gap);
+    line.link(hub, LinkTarget::Url(&ring.hub));
+    line.text(gap);
+    line.link(next, LinkTarget::Url(&ring.next));
     line.end_segment();
     line.text(before);
     line.link(me, LinkTarget::Document(Document::Me));

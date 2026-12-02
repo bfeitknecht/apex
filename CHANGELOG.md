@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Links are underlined in the dynamic version, and only the subdomains (blog, gallery) have parentheses in the top bar.
+- Only the subdomains have parentheses in the top bar: `cv`, `(blog)`, `(gallery)`.
+- The Polyring links are `<< o >>`, and `<o>` in the narrowest footer.
 - The 404 page is a dark checkerboard with irregular tiles. The text sits in one large black square.
 - The code is split into one module per job. All frontends decode keys into one `Command` type.
 - The docs describe the new sshmux routing: `ssh -p 2222 0xbf.ch`, any username, no password prompt.
