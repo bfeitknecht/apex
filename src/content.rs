@@ -33,19 +33,35 @@ pub struct Profile {
     pub name: &'static str,
     pub email: &'static str,
     pub eyebrow: &'static str,
-    /// One sentence: the hero of the static version, the first line of the dynamic one.
-    pub lede: &'static str,
+    /// The first lines of the dynamic version, and the description of the static one.
+    pub description: &'static str,
     /// The shared paragraph, exactly as written.
     pub about: &'static str,
     /// The same paragraph in lowercase, for the terminal.
     pub about_terminal: &'static str,
-    /// Extra hero lines that only the terminal shows.
-    pub intro: &'static [&'static str],
-    /// The "hire me" sentence. The word "cv" in it links to the cv.
-    pub hire: &'static str,
+    /// The sections of the dynamic version after about, projects and contact.
+    pub sections: &'static [Section],
     pub links: &'static [Link],
     pub contacts: &'static [Link],
     pub projects: &'static [Project],
+}
+
+/// A section of prose. A word in `*` in the source links to the destination
+/// of that name.
+#[derive(Clone, Copy, Debug)]
+pub struct Section {
+    pub title: &'static str,
+    /// Without the marks.
+    pub text: &'static str,
+    pub links: &'static [Mark],
+}
+
+/// A linked word: its `occurrence` (counted from 0) in the text.
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    pub word: &'static str,
+    pub occurrence: usize,
+    pub url: &'static str,
 }
 
 /// The parsed definition. Read it through [`profile`].
@@ -139,6 +155,23 @@ fn frozen_slice<T>(items: Vec<T>) -> &'static [T] {
     Box::leak(items.into_boxed_slice())
 }
 
+fn frozen_section(section: RawSection, links: &[Link]) -> Section {
+    let (text, marks) = crate::text::emphasis(section.text.trim());
+    let marks = marks.into_iter().filter_map(|(word, occurrence)| {
+        let link = links.iter().find(|link| link.label == word)?;
+        Some(Mark {
+            word: link.label,
+            occurrence,
+            url: link.url,
+        })
+    });
+    Section {
+        title: frozen(section.title),
+        text: frozen(text),
+        links: frozen_slice(marks.collect()),
+    }
+}
+
 fn frozen_links(entries: Vec<RawEntry>) -> &'static [Link] {
     let freeze = |entry: RawEntry| Link {
         label: frozen(entry.label),
@@ -159,16 +192,20 @@ struct RawProfile {
     name: String,
     email: String,
     eyebrow: String,
-    lede: String,
+    description: String,
     about: String,
     #[serde(default)]
-    intro: Vec<String>,
-    #[serde(default)]
-    hire: String,
+    section: Vec<RawSection>,
     #[serde(default)]
     link: Vec<RawEntry>,
     #[serde(default)]
     contact: Vec<RawEntry>,
+}
+
+#[derive(serde::Deserialize)]
+struct RawSection {
+    title: String,
+    text: String,
 }
 
 #[derive(serde::Deserialize)]
@@ -190,7 +227,12 @@ fn load() -> Profile {
     let raw: RawProfile = toml::from_str(PROFILE_TOML).expect("content/profile.toml");
     let projects: RawProjects = toml::from_str(PROJECTS_TOML).expect("content/projects.toml");
 
-    let intro = frozen_slice(raw.intro.into_iter().map(frozen).collect());
+    let links = frozen_links(raw.link);
+    let sections = raw
+        .section
+        .into_iter()
+        .map(|section| frozen_section(section, links))
+        .collect();
     let projects = frozen_slice(
         projects
             .project
@@ -208,12 +250,11 @@ fn load() -> Profile {
         name: frozen(raw.name),
         email: frozen(raw.email),
         eyebrow: frozen(raw.eyebrow),
-        lede: frozen(raw.lede),
+        description: frozen(raw.description),
         about,
         about_terminal: frozen(about.to_lowercase()),
-        intro,
-        hire: frozen(raw.hire),
-        links: frozen_links(raw.link),
+        sections: frozen_slice(sections),
+        links,
         contacts: frozen_links(raw.contact),
         projects,
     }
@@ -227,10 +268,9 @@ mod tests {
     fn profile_is_populated() {
         let profile = profile();
         assert!(!profile.name.is_empty());
-        assert!(!profile.lede.is_empty());
+        assert!(!profile.description.is_empty());
         assert!(!profile.about.is_empty());
-        assert!(!profile.intro.is_empty());
-        assert_eq!(profile.intro[0], profile.intro[0].to_lowercase());
+        assert!(!profile.sections.is_empty());
     }
 
     #[test]
@@ -244,6 +284,14 @@ mod tests {
                 "{} is not absolute",
                 link.label
             );
+        }
+    }
+
+    #[test]
+    fn every_section_links_its_marked_words() {
+        for section in profile().sections {
+            assert!(!section.links.is_empty(), "{}", section.title);
+            assert!(!section.text.contains('*'), "{}", section.title);
         }
     }
 

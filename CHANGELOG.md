@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- One section per destination replaces "hire me" and "click them": "hire me" (cv), "bla bla rambling" (blog) and "very art" (gallery). Their text lives in `content/profile.toml`; a `*word*` links to the destination of that name.
+- Links in the page body that open a URL are italic.
+- `profile.toml`: `title` and `description` (was `site_title`, `site_description`); `lede` and `intro` are gone, the intro ends the description. The static version uses both in its `<head>`.
+- The `404` flickers through other typefaces: Helvetica, Georgia, Didot, Courier, Comic Sans, a gothic face and a pixel face. Reduced motion keeps Commit Mono.
+
 ### Fixed
 
 - A click on `cv`, `(blog)`, `(gallery)` or a page link no longer leaves it bold. Only the keyboard focus (Tab) stays lit, so scrolling with the pointer lights one link at a time.

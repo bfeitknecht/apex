@@ -113,7 +113,7 @@ fn menu_opens_and_cycles_every_visual() {
 fn crash_is_a_menu_entry_like_the_others() {
     let mut app = App::new();
     app.resize(80, 24);
-    app.select_section(ui::SECTIONS);
+    app.select_section(ui::section_count());
     assert_eq!(app.view, View::Visuals);
     let (x, y, _) = *ui::visual_ranges(80, 24).last().expect("menu entry");
     assert!(app.hover(x, y));
@@ -159,7 +159,7 @@ fn every_visual_is_reachable_from_the_menu() {
     for (index, visual) in crate::visuals::VISUALS.iter().enumerate() {
         let mut app = App::new();
         app.resize(80, 24);
-        app.select_section(ui::SECTIONS);
+        app.select_section(ui::section_count());
         app.menu = index;
         app.activate();
         assert!(app.view.is_visual(), "{visual:?} did not open");
@@ -410,6 +410,31 @@ fn footer_ring_links_cover_their_labels_at_every_width() {
                     "width {width}"
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn body_links_to_urls_are_italic() {
+    use ratatui::{backend::TestBackend, style::Modifier, Terminal};
+
+    let (width, height) = (120u16, 40u16);
+    let mut app = App::new();
+    app.resize(width, height);
+    let page = ui::portfolio_page(width as usize, height as usize);
+    for (index, offset) in page.offsets.iter().enumerate() {
+        app.select_section(index);
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|frame| ui::draw(frame, &app)).unwrap();
+        let buffer = terminal.backend().buffer();
+        let rows = page.visible_rows(app.scroll_offset);
+        for link in page.links.iter().filter(|link| rows.contains(&link.row)) {
+            let x = (page.row_x(link.row) + link.start) as u16;
+            let y = (ui::BODY_Y + link.row - app.scroll_offset) as u16;
+            let italic = buffer[(x, y)].modifier.contains(Modifier::ITALIC);
+            let body_url =
+                link.row < page.footer_start && matches!(link.target, ui::LinkTarget::Url(_));
+            assert_eq!(italic, body_url, "section {index} at {offset}: {link:?}");
         }
     }
 }

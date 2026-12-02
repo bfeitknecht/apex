@@ -110,6 +110,19 @@ pub fn ruler(width: usize, marks: impl IntoIterator<Item = usize>) -> String {
     line.into_iter().collect()
 }
 
+/// Add `modifier` to the `width` cells at `(x, y)`.
+pub fn add_modifier(f: &mut Frame, x: usize, y: usize, width: usize, modifier: Modifier) {
+    let a = f.area();
+    let end = (x + width).min(a.width as usize);
+    if y >= a.height as usize {
+        return;
+    }
+    for column in x..end {
+        let cell = &mut f.buffer_mut()[(a.x + column as u16, a.y + y as u16)];
+        cell.modifier.insert(modifier);
+    }
+}
+
 pub fn rule(f: &mut Frame, y: usize, w: usize) {
     put(f, 1, y, &"-".repeat(w.saturating_sub(4)), DIM);
 }

@@ -16,7 +16,7 @@ const GROUPS: &[Group] = &[
         &[
             ("h / l", "previous / next section"),
             ("j / k", "scroll"),
-            ("1 - 5", "jump to section"),
+            ("1 - n", "jump to section n"),
             ("n / N", "next / previous link"),
             ("enter", "open link"),
         ],

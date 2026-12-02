@@ -17,6 +17,7 @@
 pub mod app;
 pub mod content;
 pub mod frontends;
+pub mod text;
 pub mod ui;
 pub mod visuals;
 

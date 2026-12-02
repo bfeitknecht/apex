@@ -18,9 +18,11 @@
   html.body(body)
 })
 
+#let profile = toml("../content/profile.toml")
+
 #document("index.html", page(
-  title: "basil feitknecht",
-  description: "basil feitknecht. projects, links and keys.",
+  title: lower(profile.title),
+  description: profile.description.trim().replace("\n", " "),
   path: "/",
   boot: true,
   include "index.typ",
@@ -47,7 +49,10 @@
 #asset("age.txt", read("../content/age.txt", encoding: none))
 #asset("pgp.txt", read("../content/pgp.txt", encoding: none))
 #asset("cv.pdf", read("../content/cv.pdf", encoding: none))
-#asset("assets/commit-mono-digits.woff", read("assets/commit-mono-digits.woff", encoding: none))
+#for font in ("commit-mono", "fraktur", "pixel") {
+  let file = "assets/" + font + "-digits.woff"
+  asset(file, read(file, encoding: none))
+}
 #asset("assets/favicon.svg", read("assets/favicon.svg", encoding: none))
 #asset("assets/mark.svg", read("assets/mark.svg", encoding: none))
 // Safari and iOS request these from the root without a <link>.

@@ -6,17 +6,11 @@ email = "io+www@0xbf.ch"
 email_label = "io@0xbf.ch"
 eyebrow = "Grüezi"
 
-# <title> and <meta name="description"> of the static version.
-site_title = "Basil Feitknecht"
-site_description = '''
+title = "Basil Feitknecht"
+description = '''
 BSc Computer Science ETH Zürich. Programming languages, formal methods,
 information security, computer systems and networks, and machine learning.
-'''
-
-# One sentence: the hero of the static version and the first line of the dynamic one.
-lede = '''
-BSc Computer Science ETH Zürich. Programming languages, formal methods,
-information security, computer systems and networks, machine learning.
+Student. Teacher. Artist. Engineer. Generalist.
 '''
 
 about = '''
@@ -25,10 +19,19 @@ to math, music, and sports. I like to learn, and I like to teach.
 I want to understand how things work and make them better.
 '''
 
-intro = ["student. teacher. artist. engineer. generalist."]
+# The sections after about, projects and contact. A word in `*` links to the
+# destination of that name.
+[[section]]
+title = "hire me"
+text = "as mentioned before, it's hard to capture the breadth of my interest in few enough words to put here. anything hands-on is up my alley for sure. some goes for theoretical things though. with my interest sparked my passion ignites and i'm all flames for solving problems, building solutions, and figuring everything out. if you want to talk check out my *cv*."
 
-# The "hire me" section of the dynamic version. The word "cv" links to the cv.
-hire = "I am looking for work. Check out my CV."
+[[section]]
+title = "bla bla rambling"
+text = "who doesn't have things to say? it's agreed upon that writing (and reading) keeps the mind sharp. to that end i like to share technical findings, general news, or even personal notes on this here *blog*."
+
+[[section]]
+title = "very art"
+text = "see the snapshots captured by me and the more aesthetically inclined things created over an everlasting artistic period at my *gallery*."
 
 # The destinations, in display order.
 [[link]]

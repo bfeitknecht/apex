@@ -68,7 +68,7 @@ impl App {
         let second_g = key == 'g' && self.pending_g;
         self.pending_g = key == 'g' && !second_g;
         match key {
-            '1'..='5' => self.select_section((key as u8 - b'1') as usize),
+            '1'..='9' => self.select_digit(key as usize - '1' as usize),
             'h' => self.change_section(-1),
             'l' => self.change_section(1),
             'j' => self.navigate(1),
@@ -78,6 +78,13 @@ impl App {
             'g' if second_g => self.go_to_top(),
             'G' => self.go_to_bottom(),
             _ => self.visual_key(key),
+        }
+    }
+
+    /// Digits jump to sections and never open the hidden menu.
+    fn select_digit(&mut self, index: usize) {
+        if index < crate::ui::section_count() {
+            self.select_section(index);
         }
     }
 
