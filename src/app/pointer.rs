@@ -1,7 +1,7 @@
 //! Pointer input. Hover and click share one hit test.
 
 use super::focus::destination_url;
-use super::{App, Focus, View};
+use super::{App, View};
 use crate::ui::{self, NavItem};
 
 /// The item under the pointer.
@@ -82,12 +82,14 @@ impl App {
                 self.select_section(index);
                 None
             }
+            // A click does not leave the keyboard focus behind: the link
+            // would stay lit while the pointer lights another one.
             Target::Nav(NavItem::Destination(slot)) => {
-                self.focus = Some(Focus::Destination(slot));
+                self.focus = None;
                 destination_url(slot)
             }
             Target::Link(index) => {
-                self.focus = Some(Focus::Link(index));
+                self.focus = None;
                 self.activate_link(index)
             }
         }

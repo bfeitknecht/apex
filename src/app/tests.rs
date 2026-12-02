@@ -44,7 +44,7 @@ fn line_keys_and_hover_hit_testing() {
     assert!(app.hover(x, y));
     assert_eq!(app.hovered, Some(Target::Link(0)));
     app.click(x, y);
-    assert_eq!(app.focus, Some(Focus::Link(0)));
+    assert_eq!(app.focus, None);
     app.clear_hover();
     assert_eq!(app.hovered, None);
     assert!(!app.hover(2, 3));
@@ -73,6 +73,7 @@ fn external_navigation_is_clickable_and_keyboard_focusable() {
     for (index, link) in content::profile().links.iter().enumerate() {
         let x = ui::nav_entries(100)[index + 3].start;
         assert_eq!(app.click(x, 1), Some(link.url));
+        assert_eq!(app.focus, None, "a click leaves no lit link behind");
     }
     app.select_section(0);
     app.focus_link(false); // logo
