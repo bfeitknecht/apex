@@ -7,86 +7,41 @@ html {
   background: #000;
 }
 
-/* Irregular stripes in both directions; their difference is a checkerboard. The
-   centre stripes cross in one black square, which holds the text. */
 body {
-  --on: #262626;
-  --off: #000;
   --half: clamp(8.5rem, 26vmin, 15rem);
-  display: grid;
-  place-content: center;
-  min-height: 100vh;
   margin: 0;
-  background-color: #000;
-  background-image:
-    linear-gradient(90deg,
-      var(--on) calc(50% - var(--half) - 55vmax),
-      var(--off) calc(50% - var(--half) - 55vmax) calc(50% - var(--half) - 46vmax),
-      var(--on) calc(50% - var(--half) - 46vmax) calc(50% - var(--half) - 43vmax),
-      var(--off) calc(50% - var(--half) - 43vmax) calc(50% - var(--half) - 34vmax),
-      var(--on) calc(50% - var(--half) - 34vmax) calc(50% - var(--half) - 30vmax),
-      var(--off) calc(50% - var(--half) - 30vmax) calc(50% - var(--half) - 21.5vmax),
-      var(--on) calc(50% - var(--half) - 21.5vmax) calc(50% - var(--half) - 20vmax),
-      var(--off) calc(50% - var(--half) - 20vmax) calc(50% - var(--half) - 18vmax),
-      var(--on) calc(50% - var(--half) - 18vmax) calc(50% - var(--half) - 11vmax),
-      var(--off) calc(50% - var(--half) - 11vmax) calc(50% - var(--half) - 9vmax),
-      var(--on) calc(50% - var(--half) - 9vmax) calc(50% - var(--half) - 3vmax),
-      var(--off) calc(50% - var(--half) - 3vmax) calc(50% - var(--half)),
-      var(--on) calc(50% - var(--half)) calc(50% + var(--half)),
-      var(--off) calc(50% + var(--half)) calc(50% + var(--half) + 3vmax),
-      var(--on) calc(50% + var(--half) + 3vmax) calc(50% + var(--half) + 9vmax),
-      var(--off) calc(50% + var(--half) + 9vmax) calc(50% + var(--half) + 11vmax),
-      var(--on) calc(50% + var(--half) + 11vmax) calc(50% + var(--half) + 18vmax),
-      var(--off) calc(50% + var(--half) + 18vmax) calc(50% + var(--half) + 20vmax),
-      var(--on) calc(50% + var(--half) + 20vmax) calc(50% + var(--half) + 21.5vmax),
-      var(--off) calc(50% + var(--half) + 21.5vmax) calc(50% + var(--half) + 30vmax),
-      var(--on) calc(50% + var(--half) + 30vmax) calc(50% + var(--half) + 34vmax),
-      var(--off) calc(50% + var(--half) + 34vmax) calc(50% + var(--half) + 43vmax),
-      var(--on) calc(50% + var(--half) + 43vmax) calc(50% + var(--half) + 46vmax),
-      var(--off) calc(50% + var(--half) + 46vmax) calc(50% + var(--half) + 55vmax),
-      var(--on) calc(50% + var(--half) + 55vmax)),
-    linear-gradient(180deg,
-      var(--off) calc(50% - var(--half) - 52vmax),
-      var(--on) calc(50% - var(--half) - 52vmax) calc(50% - var(--half) - 42vmax),
-      var(--off) calc(50% - var(--half) - 42vmax) calc(50% - var(--half) - 39vmax),
-      var(--on) calc(50% - var(--half) - 39vmax) calc(50% - var(--half) - 33vmax),
-      var(--off) calc(50% - var(--half) - 33vmax) calc(50% - var(--half) - 25.5vmax),
-      var(--on) calc(50% - var(--half) - 25.5vmax) calc(50% - var(--half) - 24vmax),
-      var(--off) calc(50% - var(--half) - 24vmax) calc(50% - var(--half) - 16vmax),
-      var(--on) calc(50% - var(--half) - 16vmax) calc(50% - var(--half) - 13vmax),
-      var(--off) calc(50% - var(--half) - 13vmax) calc(50% - var(--half) - 7vmax),
-      var(--on) calc(50% - var(--half) - 7vmax) calc(50% - var(--half) - 5vmax),
-      var(--off) calc(50% - var(--half) - 5vmax) calc(50% - var(--half)),
-      var(--on) calc(50% - var(--half)) calc(50% + var(--half)),
-      var(--off) calc(50% + var(--half)) calc(50% + var(--half) + 5vmax),
-      var(--on) calc(50% + var(--half) + 5vmax) calc(50% + var(--half) + 7vmax),
-      var(--off) calc(50% + var(--half) + 7vmax) calc(50% + var(--half) + 13vmax),
-      var(--on) calc(50% + var(--half) + 13vmax) calc(50% + var(--half) + 16vmax),
-      var(--off) calc(50% + var(--half) + 16vmax) calc(50% + var(--half) + 24vmax),
-      var(--on) calc(50% + var(--half) + 24vmax) calc(50% + var(--half) + 25.5vmax),
-      var(--off) calc(50% + var(--half) + 25.5vmax) calc(50% + var(--half) + 33vmax),
-      var(--on) calc(50% + var(--half) + 33vmax) calc(50% + var(--half) + 39vmax),
-      var(--off) calc(50% + var(--half) + 39vmax) calc(50% + var(--half) + 42vmax),
-      var(--on) calc(50% + var(--half) + 42vmax) calc(50% + var(--half) + 52vmax),
-      var(--off) calc(50% + var(--half) + 52vmax));
-  background-blend-mode: difference;
+  overflow: hidden;
   color: #b0b0b0;
   text-align: center;
+}
+
+/* A checkerboard of irregular tiles, centred on the middle one. */
+.grid {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  grid-template-columns: 9vmax 3vmax 9vmax 4vmax 8.5vmax 1.5vmax 2vmax 7vmax 2vmax 6vmax 3vmax calc(2 * var(--half)) 3vmax 6vmax 2vmax 7vmax 2vmax 1.5vmax 8.5vmax 4vmax 9vmax 3vmax 9vmax;
+  grid-template-rows: 10vmax 3vmax 6vmax 7.5vmax 1.5vmax 8vmax 3vmax 6vmax 2vmax 5vmax calc(2 * var(--half)) 5vmax 2vmax 6vmax 3vmax 8vmax 1.5vmax 7.5vmax 6vmax 3vmax 10vmax;
+  transform: translate(-50%, -50%);
+}
+
+.hatched {
+  box-sizing: border-box;
+  border: 1px solid #fff;
+  background: repeating-linear-gradient(45deg, #fff 0 1px, transparent 1px 9px);
 }
 
 main {
   display: grid;
   place-content: center;
-  width: calc(2 * var(--half));
-  height: calc(2 * var(--half));
-  background: #000;
 }
 
 h1 {
   margin: 0;
   font-family: "Commit Mono", monospace;
   font-size: calc(var(--half) * 0.8);
-  font-weight: normal;
+  font-weight: bold;
   letter-spacing: 0;
   line-height: 1;
 }
