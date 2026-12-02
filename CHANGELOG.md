@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A click on `cv`, `(blog)`, `(gallery)` or a page link no longer leaves it bold. Only the keyboard focus (Tab) stays lit, so scrolling with the pointer lights one link at a time.
+
 ## [0.1.27] - 2026-12-02
 
 ### Added
