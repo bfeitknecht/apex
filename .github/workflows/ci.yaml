@@ -20,10 +20,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-          components: clippy, rustfmt
+          components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Formatting
-        run: cargo fmt --all -- --check
       - name: Lints
         run: |
           set -o pipefail
@@ -94,6 +92,8 @@ jobs:
           test -f public/pgp.txt
           test -f public/cv.pdf
           test -f public/assets/commit-mono-digits.woff
+          test -f public/assets/fraktur-digits.woff
+          test -f public/assets/pixel-digits.woff
           grep -q 'src="/boot.js"' public/index.html
           if grep -q -e 'rel="stylesheet"' -e 'id="dynamic-shell"' public/index.html public/404.html; then
             exit 1

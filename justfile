@@ -8,9 +8,9 @@ default:
 
 # ---------------------------------------------------------------- development
 
-# Format the whole tree. `just fmt --check` only reports (CI uses it).
+# Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:
-    cargo fmt --all {{flags}}
+    treefmt {{ if flags == "--check" { "--ci" } else { flags } }}
 
 # Refresh the Polyring neighbours in content/polyring.toml from the ring's embed script.
 polyring:
