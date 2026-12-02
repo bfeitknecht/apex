@@ -9,7 +9,7 @@ mod page;
 use ratatui::Frame;
 
 use super::nav;
-use super::theme::{hyperlink, label_style, put, put_styled, ruler, DIM, MUTED, SHOW_URLS, WHITE};
+use super::theme::{hyperlink, put, put_selected, ruler, DIM, MUTED, SHOW_URLS, WHITE};
 use crate::app::{App, Focus, Target};
 use crate::content;
 
@@ -66,13 +66,11 @@ fn draw_row(f: &mut Frame, app: &App, page: &PortfolioPage, index: usize, y: usi
     };
     for (i, link) in links() {
         let selected = app.focus == Some(Focus::Link(i)) || app.hovered == Some(Target::Link(i));
-        let text = row.slice(link.start, link.end);
-        // The `\` at the end of a row is not part of the label.
-        let label = text.trim_end_matches(['\\', ' ']);
-        put_styled(f, x + link.start, y, &text, label_style(selected, false));
-        put_styled(f, x + link.start, y, label, label_style(selected, true));
-        if selected && SHOW_URLS && index < page.footer_start {
-            put(f, x + link.end + 2, y, link.target.url(), MUTED);
+        if selected {
+            put_selected(f, x + link.start, y, &row.slice(link.start, link.end), true);
+            if SHOW_URLS && index < page.footer_start {
+                put(f, x + link.end + 2, y, link.target.url(), MUTED);
+            }
         }
     }
     // Last, so that the selection style is already in the cells.

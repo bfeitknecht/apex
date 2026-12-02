@@ -244,7 +244,7 @@ files (`static/index.typ`, `static/404.typ`).
 | --- | --- | --- |
 | `content/projects.toml` | `include_str!` + `toml` | `name` and `url`: the projects section |
 | `content/profile.toml` | all of it: words, links, contacts | only `link` and `contact` |
-| `content/polyring.toml` | `<< O >>` in the footer | links in the footer |
+| `content/polyring.toml` | `<< o >>` in the footer | links in the footer |
 | `content/age.txt`, `pgp.txt` | embedded | shown in `<pre>`, emitted with `#asset(…)` |
 | `content/cv.pdf` | linked | linked, emitted with `#asset(…)` |
 | `content/portrait.txt` | the `me` document | – |

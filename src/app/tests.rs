@@ -387,16 +387,14 @@ fn footer_ring_links_cover_their_labels_at_every_width() {
             .filter(|link| link.row > page.footer_start)
             .map(label)
             .collect();
-        let me = if footer[5] == "<3" { "<3" } else { "me" };
-        // narrow: `made with <3 by me.` collapses to the `<3` link
-        if width == 40 {
-            assert_eq!(me, "<3");
-        }
-        assert_eq!(
-            &footer[2..],
-            ["<<", "O", ">>", me, "</>", "?!"],
-            "width {width}"
-        );
+        let narrow = footer[5] == "<3";
+        assert!(narrow || width > 40, "width {width}");
+        let expected = if narrow {
+            ["<", "o", ">", "<3", "</>", "?!"]
+        } else {
+            ["<<", "o", ">>", "me", "</>", "?!"]
+        };
+        assert_eq!(&footer[2..], expected, "width {width}");
         assert!(footer[0].starts_with("age") && footer[1].starts_with("pgp"));
         // One line at every width.
         assert!(
@@ -410,37 +408,6 @@ fn footer_ring_links_cover_their_labels_at_every_width() {
                     page.footer_marks.contains(&(column + ui::FOOTER_X - 1)),
                     "width {width}"
                 );
-            }
-        }
-    }
-}
-
-#[test]
-fn every_link_on_the_page_is_underlined() {
-    use ratatui::{backend::TestBackend, style::Modifier, Terminal};
-
-    for (width, height) in [(120, 40), (60, 30), (30, 20)] {
-        let mut app = App::new();
-        app.resize(width, height);
-        for scroll in 0..ui::portfolio_page(width as usize, height as usize)
-            .rows
-            .len()
-        {
-            app.scroll_offset = scroll;
-            app.resize(width, height);
-            let page = ui::portfolio_page(width as usize, height as usize);
-            let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-            terminal.draw(|frame| ui::draw(frame, &app)).unwrap();
-            let buffer = terminal.backend().buffer();
-            let rows = page.visible_rows(app.scroll_offset);
-            for link in page.links.iter().filter(|link| rows.contains(&link.row)) {
-                let x = page.row_x(link.row) + link.start;
-                let y = ui::BODY_Y + link.row - app.scroll_offset;
-                let label = page.rows[link.row].slice(link.start, link.end);
-                if x < width as usize && label.trim() != "\\" {
-                    let cell = &buffer[(x as u16, y as u16)];
-                    assert!(cell.modifier.contains(Modifier::UNDERLINED), "{link:?}");
-                }
             }
         }
     }

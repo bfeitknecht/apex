@@ -24,7 +24,7 @@ const GROUPS: &[Group] = &[
     ("ssh", &[("connect", "ssh -p 2222 0xbf.ch")]),
     (
         "easter eggs",
-        &[("^@ x3", "hidden menu"), ("<< O >>", "polyring")],
+        &[("^@ x3", "hidden menu"), ("<< o >>", "polyring")],
     ),
     (
         "keys",

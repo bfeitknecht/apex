@@ -12,7 +12,7 @@ script skips the dynamic one. The dynamic version's footer links to it
 
 ## Polyring
 
-The footer carries the Polyring webring (`<< O >>`: previous, hub, next) in the
+The footer carries the Polyring webring (`<< o >>`: previous, hub, next; `<o>` when narrow) in the
 dynamic version (every frontend) and the static one. The ring has no redirect service, so
 `content/polyring.toml` holds the two neighbours. Refresh them with
 `just polyring` (it reads the ring's own `embed.js`) and release.

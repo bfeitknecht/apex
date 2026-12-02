@@ -9,7 +9,7 @@ use ratatui::Frame;
 
 use super::portfolio::{CLICK, HIRE};
 use super::theme::{
-    hyperlink, label_style, put, put_styled, ruler, text_style, DIM, MUTED, SHOW_URLS, WHITE,
+    hyperlink, put, put_selected, put_styled, ruler, text_style, DIM, MUTED, SHOW_URLS, WHITE,
 };
 use crate::app::{App, Focus, Target};
 use crate::content;
@@ -202,14 +202,7 @@ pub(super) fn draw(f: &mut Frame, app: &App) {
         let selected = lights_up(entry.item, section)
             || hovered == Some(entry.item)
             || focused == Some(entry.item);
-        let link = matches!(entry.item, NavItem::Destination(_));
-        put_styled(
-            f,
-            entry.start,
-            LOGO_ROW,
-            &entry.label,
-            label_style(selected, link),
-        );
+        put_selected(f, entry.start, LOGO_ROW, &entry.label, selected);
         put(f, entry.end + 1, LOGO_ROW, "|", DIM);
     }
     for entry in &entries {

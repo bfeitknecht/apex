@@ -89,16 +89,14 @@ pub fn put_styled(f: &mut Frame, x: usize, y: usize, s: &str, style: Style) {
 pub fn put(f: &mut Frame, x: usize, y: usize, s: &str, fg: Color) {
     put_styled(f, x, y, s, text_style(fg));
 }
-/// A selectable label: bright and bold when selected, underlined as a link.
-pub fn label_style(selected: bool, link: bool) -> Style {
-    let mut modifier = Modifier::empty();
-    modifier.set(Modifier::BOLD, selected);
-    modifier.set(Modifier::UNDERLINED, link);
-    text_style(if selected { WHITE } else { MUTED }).add_modifier(modifier)
-}
-
+/// Write `s` as a selectable label: bright and bold when selected.
 pub fn put_selected(f: &mut Frame, x: usize, y: usize, s: &str, selected: bool) {
-    put_styled(f, x, y, s, label_style(selected, false));
+    let style = if selected {
+        text_style(WHITE).add_modifier(Modifier::BOLD)
+    } else {
+        text_style(MUTED)
+    };
+    put_styled(f, x, y, s, style);
 }
 
 /// A rule of `width` dashes with a `+` at every mark that fits.
