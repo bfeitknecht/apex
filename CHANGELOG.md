@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-02
+
 ### Added
 
 - `sitemap.xml` lists the CV, the keys and `llms.txt`, and the blog and the gallery. `robots.txt` also points at the sitemaps of the blog and the gallery.
@@ -15,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Only the subdomains have parentheses in the top bar: `cv`, `(blog)`, `(gallery)`.
 - The Polyring links are `<< o >>`, and `<o>` in the narrowest footer.
-- The 404 page is a dark checkerboard with irregular tiles. The text sits in one large black square.
+- The 404 page is a checkerboard of irregular tiles: black, and white-outlined with a diagonal hatch. A bold `404` sits in one large black square.
 - The code is split into one module per job. All frontends decode keys into one `Command` type.
 - The docs describe the new sshmux routing: `ssh -p 2222 0xbf.ch`, any username, no password prompt.
 - Polyring: the next neighbour is `dejianzhou.com` (was `xyquadrat.ch`).
