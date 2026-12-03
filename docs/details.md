@@ -38,13 +38,13 @@ fingerprint out of band before you trust the host. The deployment (two pods,
 Traefik routes, Gatus checks and the host-key Secret) is in the `infra`
 repository.
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `APEX_SSH_LISTEN` | `0.0.0.0:2222` | bind address (the cluster routes WAN 2222 to it) |
-| `APEX_SSH_HOST_KEY` | — (required) | private host key |
-| `APEX_SSH_PUBLIC` | `1` | accept any username |
-| `APEX_SSH_USER` | `apex` | the only username in key-only mode |
-| `APEX_SSH_AUTHORIZED_KEYS` | — | allowlist file; `APEX_SSH_PUBLIC=0` for key-only |
+| Variable                   | Default        | Meaning                                          |
+| -------------------------- | -------------- | ------------------------------------------------ |
+| `APEX_SSH_LISTEN`          | `0.0.0.0:2222` | bind address (the cluster routes WAN 2222 to it) |
+| `APEX_SSH_HOST_KEY`        | — (required)   | private host key                                 |
+| `APEX_SSH_PUBLIC`          | `1`            | accept any username                              |
+| `APEX_SSH_USER`            | `apex`         | the only username in key-only mode               |
+| `APEX_SSH_AUTHORIZED_KEYS` | —              | allowlist file; `APEX_SSH_PUBLIC=0` for key-only |
 
 If you set an allowlist and do not select a mode, the server does not start.
 This behaviour prevents an accidental public service.
@@ -62,7 +62,7 @@ This behaviour prevents an accidental public service.
 - In lichen, space pauses the run, `-`/`+` set the interval, `0` resets it and
   scrolling changes the pixelation. In fractal, `h/j/k/l` pan, `+`/`-` zoom and
   `r` resets the camera. Crash takes the speed keys of lichen (space, `-`/`+`,
-`0`), and `r` starts the sweep again. The full table is
+  `0`), and `r` starts the sweep again. The full table is
   in `docs/architecture.md`.
 
 ## Lichen and the Unicode visual
@@ -92,4 +92,3 @@ The command rewrites `assets/{unifont,noto}-cmap.bin`.
 `src/visuals/unicode.rs` embeds both files at compile time. The BabelStoneHan
 TTF (52 MB) is only an input for that command. The browser loads the 7 MB WOFF2
 file.
-

@@ -15,7 +15,9 @@
 // png/wallpaper-<variant>.png.
 #let num(key, default) = int(sys.inputs.at(key, default: str(default)))
 #let variant = sys.inputs.at("variant", default: "dark")
-#let (bg, ink) = if variant == "light" { (white, black) } else { (black, white) }
+#let (bg, ink) = if variant == "light" { (white, black) } else {
+  (black, white)
+}
 
 #let px = 0.5pt
 #let (width, height) = (num("width", 3024), num("height", 1964))
@@ -35,9 +37,16 @@
 // The thin stroke on dark stands in for macOS font thickening: light text on
 // black draws heavier in Ghostty than the bare outline; dark on white does not.
 #let thicken = if variant == "light" { none } else { 0.2pt + ink }
-#set text(font: "CommitMono", size: 12pt, fill: ink, stroke: thicken,
+#set text(
+  font: "CommitMono",
+  size: 12pt,
+  fill: ink,
+  stroke: thicken,
   tracking: cell * px - 7.2pt,
-  top-edge: "cap-height", bottom-edge: "baseline")
+  top-edge: "cap-height",
+  bottom-edge: "baseline",
+)
 
-#place(top + left, dx: pad * px, dy: (band + 2) * px,
-  stack(..range(rows).map(_ => box(height: line * px, align(top, row)))))
+#place(top + left, dx: pad * px, dy: (band + 2) * px, stack(
+  ..range(rows).map(_ => box(height: line * px, align(top, row))),
+))

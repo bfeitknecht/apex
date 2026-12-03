@@ -3,16 +3,6 @@
   src: url("/assets/commit-mono-digits.woff") format("woff");
 }
 
-@font-face {
-  font-family: "Apex Fraktur Digits";
-  src: url("/assets/fraktur-digits.woff") format("woff");
-}
-
-@font-face {
-  font-family: "Apex Pixel Digits";
-  src: url("/assets/pixel-digits.woff") format("woff");
-}
-
 html {
   background: #000;
 }
@@ -31,8 +21,16 @@ body {
   top: 50%;
   left: 50%;
   display: grid;
-  grid-template-columns: 9vmax 3vmax 9vmax 4vmax 8.5vmax 1.5vmax 2vmax 7vmax 2vmax 6vmax 3vmax calc(2 * var(--half)) 3vmax 6vmax 2vmax 7vmax 2vmax 1.5vmax 8.5vmax 4vmax 9vmax 3vmax 9vmax;
-  grid-template-rows: 10vmax 3vmax 6vmax 7.5vmax 1.5vmax 8vmax 3vmax 6vmax 2vmax 5vmax calc(2 * var(--half)) 5vmax 2vmax 6vmax 3vmax 8vmax 1.5vmax 7.5vmax 6vmax 3vmax 10vmax;
+  grid-template-columns:
+    9vmax 3vmax 9vmax 4vmax 8.5vmax 1.5vmax 2vmax 7vmax 2vmax 6vmax 3vmax calc(
+      2 * var(--half)
+    )
+    3vmax 6vmax 2vmax 7vmax 2vmax 1.5vmax 8.5vmax 4vmax 9vmax 3vmax 9vmax;
+  grid-template-rows:
+    10vmax 3vmax 6vmax 7.5vmax 1.5vmax 8vmax 3vmax 6vmax 2vmax 5vmax calc(
+      2 * var(--half)
+    )
+    5vmax 2vmax 6vmax 3vmax 8vmax 1.5vmax 7.5vmax 6vmax 3vmax 10vmax;
   transform: translate(-50%, -50%);
 }
 
@@ -50,37 +48,10 @@ main {
 h1 {
   margin: 0;
   font-family: "Commit Mono", monospace;
-  font-size: calc(var(--half) * 0.8);
+  font-size: calc(var(--half) * 0.45);
   font-weight: bold;
   letter-spacing: 0;
   line-height: 1;
-  animation: typefaces 4.2s step-end infinite;
-}
-
-/* Mostly Commit Mono, with flickers of other faces. */
-@keyframes typefaces {
-  0%, 100% { font-family: "Commit Mono", monospace; }
-  18% { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
-  20% { font-family: "Commit Mono", monospace; }
-  31% { font-family: Georgia, "Times New Roman", serif; }
-  33% { font-family: "Apex Fraktur Digits", serif; }
-  35% { font-family: Georgia, "Times New Roman", serif; }
-  38% { font-family: "Commit Mono", monospace; }
-  55% { font-family: "Comic Sans MS", "Comic Sans", "Chalkboard SE", cursive; }
-  58% { font-family: "Commit Mono", monospace; }
-  71% { font-family: "Apex Pixel Digits", monospace; }
-  73% { font-family: "Apex Fraktur Digits", serif; }
-  75% { font-family: "Apex Pixel Digits", monospace; }
-  79% { font-family: "Commit Mono", monospace; }
-  90% { font-family: Didot, "Bodoni 72", serif; }
-  91% { font-family: "Courier New", monospace; }
-  92% { font-family: "Commit Mono", monospace; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  h1 {
-    animation: none;
-  }
 }
 
 a {

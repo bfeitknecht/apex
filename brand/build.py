@@ -32,10 +32,26 @@ ICO_SIZES = [16, 32, 48, 64]
 SHAPES = {"circle": "", "square": "-square", "rounded": "-rounded"}
 
 
-def typst(variant: str, fmt: str, out: Path, ppi: float | None = None,
-          source: str = "mark.typ", shape: str = "circle") -> None:
-    cmd = ["typst", "compile", "--format", fmt, "--font-path", str(FONTS),
-           "--input", f"variant={variant}", "--input", f"shape={shape}"]
+def typst(
+    variant: str,
+    fmt: str,
+    out: Path,
+    ppi: float | None = None,
+    source: str = "mark.typ",
+    shape: str = "circle",
+) -> None:
+    cmd = [
+        "typst",
+        "compile",
+        "--format",
+        fmt,
+        "--font-path",
+        str(FONTS),
+        "--input",
+        f"variant={variant}",
+        "--input",
+        f"shape={shape}",
+    ]
     if ppi:
         cmd += ["--ppi", f"{ppi:g}"]
     subprocess.run([*cmd, str(BRAND / source), str(out)], check=True)
@@ -49,20 +65,33 @@ def main() -> None:
             typst(variant, "svg", BRAND / f"{stem}.svg", shape=shape)
             for size in SIZES:
                 # The page is 32 pt; 72 pt per inch.
-                typst(variant, "png", BRAND / "png" / f"{stem}-{size}.png",
-                      ppi=size * 72 / 32, shape=shape)
+                typst(
+                    variant,
+                    "png",
+                    BRAND / "png" / f"{stem}-{size}.png",
+                    ppi=size * 72 / 32,
+                    shape=shape,
+                )
 
     # 144 ppi: 1 pt = 2 px, the page is the display size in pixels.
     for variant in ("dark", "light"):
-        typst(variant, "png", BRAND / "png" / f"wallpaper-{variant}.png", ppi=144,
-              source="wallpaper.typ")
+        typst(
+            variant,
+            "png",
+            BRAND / "png" / f"wallpaper-{variant}.png",
+            ppi=144,
+            source="wallpaper.typ",
+        )
 
     big = Image.open(BRAND / "png" / "mark-rounded-256.png")
     big.save(BRAND / "favicon.ico", sizes=[(s, s) for s in ICO_SIZES])
 
     palette = json.loads((BRAND / "palette.json").read_text())
-    lines = ["/* The 0xbf palette. Generated from palette.json by `just brand`; edit the JSON. */",
-             ":root {", "  color-scheme: light dark;"]
+    lines = [
+        "/* The 0xbf palette. Generated from palette.json by `just brand`; edit the JSON. */",
+        ":root {",
+        "  color-scheme: light dark;",
+    ]
     for role in palette["light"]:
         light, dark = palette["light"][role]["oklch"], palette["dark"][role]["oklch"]
         lines.append(f"  --{role}: light-dark({light}, {dark});")
@@ -71,7 +100,9 @@ def main() -> None:
 
     shutil.copyfile(BRAND / "mark-rounded.svg", SITE / "favicon.svg")
     shutil.copyfile(BRAND / "favicon.ico", SITE / "favicon.ico")
-    shutil.copyfile(BRAND / "png" / "mark-rounded-180.png", SITE / "apple-touch-icon.png")
+    shutil.copyfile(
+        BRAND / "png" / "mark-rounded-180.png", SITE / "apple-touch-icon.png"
+    )
     shutil.copyfile(BRAND / "mark.svg", SITE / "mark.svg")
 
 

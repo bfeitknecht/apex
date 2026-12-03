@@ -4,12 +4,21 @@
 
 #let origin = "https://0xbf.ch"
 
-#let page(title: none, description: none, path: none, boot: false, css: (), body) = html.html(lang: "en", {
+#let page(
+  title: none,
+  description: none,
+  path: none,
+  boot: false,
+  css: (),
+  body,
+) = html.html(lang: "en", {
   html.head({
     html.meta(charset: "utf-8")
     html.meta(name: "viewport", content: "width=device-width, initial-scale=1")
     html.title(title)
-    if description != none { html.meta(name: "description", content: description) }
+    if description != none {
+      html.meta(name: "description", content: description)
+    }
     if path != none { html.link(rel: "canonical", href: origin + path) }
     html.link(rel: "icon", href: "/assets/favicon.svg", type: "image/svg+xml")
     html.style(("site.css", ..css).map(read).join())
@@ -28,12 +37,18 @@
   include "index.typ",
 ))
 
-#document("404.html", page(title: "404 Not Found", css: ("404.css",), include "404.typ"))
+#document("404.html", page(
+  title: "404 Not Found",
+  css: ("404.css",),
+  include "404.typ",
+))
 
 // Every URL of this host, then the subdomains. The subdomains have their own
 // sitemaps for their pages: robots.txt lists those.
 #let sitemap = (
-  ..("/", "/cv", "/age.txt", "/pgp.txt", "/llms.txt").map(path => origin + path),
+  ..("/", "/cv", "/age.txt", "/pgp.txt", "/llms.txt").map(path => (
+    origin + path
+  )),
   "https://blog.0xbf.ch/",
   "https://gallery.0xbf.ch/",
 )
@@ -49,12 +64,15 @@
 #asset("age.txt", read("../content/age.txt", encoding: none))
 #asset("pgp.txt", read("../content/pgp.txt", encoding: none))
 #asset("cv.pdf", read("../content/cv.pdf", encoding: none))
-#for font in ("commit-mono", "fraktur", "pixel") {
-  let file = "assets/" + font + "-digits.woff"
-  asset(file, read(file, encoding: none))
-}
+#asset(
+  "assets/commit-mono-digits.woff",
+  read("assets/commit-mono-digits.woff", encoding: none),
+)
 #asset("assets/favicon.svg", read("assets/favicon.svg", encoding: none))
 #asset("assets/mark.svg", read("assets/mark.svg", encoding: none))
 // Safari and iOS request these from the root without a <link>.
 #asset("favicon.ico", read("assets/favicon.ico", encoding: none))
-#asset("apple-touch-icon.png", read("assets/apple-touch-icon.png", encoding: none))
+#asset("apple-touch-icon.png", read(
+  "assets/apple-touch-icon.png",
+  encoding: none,
+))

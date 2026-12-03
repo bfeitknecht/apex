@@ -28,14 +28,11 @@ pub fn text_style(fg: Color) -> Style {
 }
 /// Make the `width` cells at `(x, y)` an OSC 8 hyperlink to `url`.
 ///
-/// Call it after the cells are drawn. Ratatui has no hyperlink style, so the
-/// first cell takes the whole link: the escape sequence, the text of all the
-/// cells and the closing sequence. `ForcedWidth` tells the diff that this one
-/// cell covers `width` columns, so the backend skips the others. The style of
-/// the first cell applies to the whole link. Trailing blanks and the `\`
-/// row markers stay outside the link.
-///
-/// The browser opens links on its own and must not get escape bytes.
+/// Call it after the cells are drawn. Ratatui has no hyperlink style, so each
+/// run of equally styled cells becomes one sequence in its first cell, with
+/// `ForcedWidth` over the run. Trailing blanks and the `\` row markers stay
+/// outside the link. The browser opens links on its own and must not get
+/// escape bytes.
 #[cfg(target_arch = "wasm32")]
 pub fn hyperlink(_: &mut Frame, _: usize, _: usize, _: usize, _: &str) {}
 
@@ -62,13 +59,22 @@ pub fn hyperlink(f: &mut Frame, x: usize, y: usize, width: usize, url: &str) {
     {
         symbols.pop();
     }
-    let Some(width) = NonZeroU16::new(symbols.len() as u16) else {
-        return;
-    };
-    let text = symbols.concat();
-    buffer[(x, y)]
-        .set_symbol(&format!("\x1b]8;;{url}\x1b\\{text}\x1b]8;;\x1b\\"))
-        .set_diff_option(CellDiffOption::ForcedWidth(width));
+    // One sequence per run of equally styled cells: a sequence takes the style
+    // of its first cell.
+    let mut start = 0;
+    while start < symbols.len() {
+        let style = buffer[(x + start as u16, y)].style();
+        let run = (start..symbols.len())
+            .take_while(|&dx| buffer[(x + dx as u16, y)].style() == style)
+            .count();
+        let text = symbols[start..start + run].concat();
+        buffer[(x + start as u16, y)]
+            .set_symbol(&format!("\x1b]8;;{url}\x1b\\{text}\x1b]8;;\x1b\\"))
+            .set_diff_option(CellDiffOption::ForcedWidth(
+                NonZeroU16::new(run as u16).expect("a run has at least one cell"),
+            ));
+        start += run;
+    }
 }
 
 /// Write `s` at `(x, y)`, clipped to the frame.

@@ -34,7 +34,7 @@ check:
 
 # The dynamic version in this terminal (native frontend).
 native *args:
-    cargo run --release -- {{args}}
+    cargo run --release -- {{ args }}
 
 # The dynamic version over SSH on 0.0.0.0:2222. It needs APEX_SSH_HOST_KEY (see README.md).
 ssh:
@@ -51,7 +51,7 @@ static:
 
 # Build the browser frontend of the dynamic version into ./dist (`--release` for production).
 browser *args:
-    trunk build --dist dist --public-url / {{args}}
+    trunk build --dist dist --public-url / {{ args }}
 
 # Build the document root: the static version, then the browser frontend over it.
 build: static
@@ -80,7 +80,7 @@ unicode data:
 
     from fontTools.ttLib import TTFont
 
-    root = Path("""{{justfile_directory()}}""")
+    root = Path("""{{ justfile_directory() }}""")
     low = TTFont(root / 'assets/Unifont-17.0.05.otf').getBestCmap()
     high = TTFont(root / 'assets/UnifontUpper-17.0.05.otf').getBestCmap()
     unifont = {p for p in low if p <= 0xffff} | {p for p in high if p >= 0x10000}
@@ -91,7 +91,7 @@ unicode data:
     excluded = {'Cc','Cf','Cs','Co','Cn','Zs','Zl','Zp','Mn','Mc','Me'}
     assigned = set()
     start = None
-    for line in Path("""{{data}}""").read_text(encoding='utf-8').splitlines():
+    for line in Path("""{{ data }}""").read_text(encoding='utf-8').splitlines():
         fields = line.split(';'); cp = int(fields[0], 16); name = fields[1]; category = fields[2]
         if name.endswith(', First>'):
             start = (cp, category)
@@ -125,7 +125,7 @@ serve *flags:
     #!/usr/bin/env sh
     set -eu
     mode=both
-    for flag in {{flags}}; do
+    for flag in {{ flags }}; do
         case "$flag" in
             --static) mode=static ;;
             --dynamic) mode=dynamic ;;
@@ -151,8 +151,8 @@ serve *flags:
     port="${PORT:-8080}"
     echo "serving on http://127.0.0.1:${port}/"
     docker run --rm -p "127.0.0.1:${port}:8080" \
-        -v "{{justfile_directory()}}/public:/public" \
-        -v "{{justfile_directory()}}/sws.toml:/sws.toml:ro" \
+        -v "{{ justfile_directory() }}/public:/public" \
+        -v "{{ justfile_directory() }}/sws.toml:/sws.toml:ro" \
         -e SERVER_HOST=0.0.0.0 -e SERVER_PORT=8080 -e SERVER_ROOT=/public \
         -e SERVER_ERROR_PAGE_404=./404.html -e SERVER_CONFIG_FILE=/sws.toml \
         -e SERVER_CACHE_CONTROL_HEADERS=false -e SERVER_LOG_LEVEL=info \
@@ -165,7 +165,7 @@ image *args:
     #!/usr/bin/env sh
     set -eu
     docker build -t ghcr.io/bfeitknecht/apex:dev .
-    case " {{args}} " in
+    case " {{ args }} " in
         *" --run "*)
             docker run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:2222:2222 \
                 -e APEX_SSH_HOST_KEY=/run/secrets/apex_ssh_host_key \
@@ -182,8 +182,8 @@ release *args:
     version = tomllib.loads(pathlib.Path("Cargo.toml").read_text())["package"]["version"]
     changelog = pathlib.Path("CHANGELOG.md").read_text()
 
-    flags = [a for a in "{{args}}".split() if a.startswith("--")]
-    positional = [a for a in "{{args}}".split() if not a.startswith("--")]
+    flags = [a for a in "{{ args }}".split() if a.startswith("--")]
+    positional = [a for a in "{{ args }}".split() if not a.startswith("--")]
     unknown = [f for f in flags if f not in ("--check", "--notes")]
     if unknown:
         sys.exit(f"release: unknown flag {unknown[0]} (expected --check or --notes)")
