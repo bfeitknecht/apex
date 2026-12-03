@@ -23,15 +23,26 @@ I want to understand how things work and make them better.
 # destination of that name.
 [[section]]
 title = "hire me"
-text = "as mentioned before, it's hard to capture the breadth of my interest in few enough words to put here. anything hands-on is up my alley for sure. some goes for theoretical things though. with my interest sparked my passion ignites and i'm all flames for solving problems, building solutions, and figuring everything out. if you want to talk check out my *cv*."
+text = '''
+it's hard to capture the breadth of my interest in few enough words to put here.
+anything hands-on is up my alley for sure. same goes for theoretical things though.
+with my interest sparked my passion ignites and i'm all flames for solving problems,
+building solutions, and figuring everything out. if you want to talk check out my *cv*.
+'''
 
 [[section]]
 title = "bla bla rambling"
-text = "who doesn't have things to say? it's agreed upon that writing (and reading) keeps the mind sharp. to that end i like to share technical findings, general news, or even personal notes on this here *blog*."
+text = '''
+who doesn't have things to say? it's my strong belief that writing and reading keep the mind sharp.
+to that end i like to share technical findings, general news, or even personal notes on this here *blog*.
+'''
 
 [[section]]
 title = "very art"
-text = "see the snapshots captured by me and the more aesthetically inclined things created over an everlasting artistic period at my *gallery*."
+text = '''
+see the snapshots captured by me and the more aesthetically inclined things
+created over an everlasting artistic period at my *gallery*.
+'''
 
 # The destinations, in display order.
 [[link]]

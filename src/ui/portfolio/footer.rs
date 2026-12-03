@@ -104,6 +104,7 @@ impl Line {
             start,
             end: start + label.chars().count(),
             target,
+            italic: (0, 0),
         });
     }
 

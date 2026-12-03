@@ -70,13 +70,13 @@ sws.toml               server configuration for the document root
 The site has no second path and no second host. `https://0xbf.ch/` returns one
 document, the static version:
 
-| Visitor | What happens |
-| --- | --- |
+| Visitor               | What happens                                                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | WebAssembly available | `browser/boot.js` removes the static markup, shows the elements of the dynamic version, loads `dynamic.css` and `cursor.js` and imports `/apex.js` |
-| `/?static` | `boot.js` returns at once: the static version stays |
-| no WebAssembly | nothing runs and the static version stays as Typst built it |
-| scripting off | the same result, because the script is the only thing that could change it |
-| terminal | `ssh -p 2222 0xbf.ch` shows the dynamic version through russh (any username, no prompt) |
+| `/?static`            | `boot.js` returns at once: the static version stays                                                                                                |
+| no WebAssembly        | nothing runs and the static version stays as Typst built it                                                                                        |
+| scripting off         | the same result, because the script is the only thing that could change it                                                                         |
+| terminal              | `ssh -p 2222 0xbf.ch` shows the dynamic version through russh (any username, no prompt)                                                            |
 
 Details of the swap and the document root: section "The static version" below.
 
@@ -192,11 +192,11 @@ involved. It is plain HTML with a little CSS, inlined in a `<style>` element:
 404 page (an irregular checkerboard, `404` in Commit Mono). The 404 page loads
 `assets/commit-mono-digits.woff`, a subset of Commit Mono with only the digits.
 
-| File | Holds |
-| --- | --- |
-| `site.typ` | the entry point: `page` (the `<head>`), one `#document` per page, one `#asset` per plain file |
-| `index.typ`, `404.typ` | the body of each page; it reads its data from `content/` |
-| `site.css`, `404.css` | the styles, inlined into the `<head>` |
+| File                   | Holds                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `site.typ`             | the entry point: `page` (the `<head>`), one `#document` per page, one `#asset` per plain file |
+| `index.typ`, `404.typ` | the body of each page; it reads its data from `content/`                                      |
+| `site.css`, `404.css`  | the styles, inlined into the `<head>`                                                         |
 
 The static HTML has no element of the dynamic version. `boot.js` creates
 `#dynamic-shell` (the canvases, the text layer, the cursor and the tone filter)
@@ -240,14 +240,14 @@ links. Everything else is each version's own: the dynamic version's words are
 in `content/profile.toml` (and `src/`), the static version's in its page
 files (`static/index.typ`, `static/404.typ`).
 
-| File | Dynamic (Rust) | Static (Typst) |
-| --- | --- | --- |
-| `content/projects.toml` | `include_str!` + `toml` | `name` and `url`: the projects section |
-| `content/profile.toml` | all of it: words, links, contacts | only `link` and `contact` |
-| `content/polyring.toml` | `<< o >>` in the footer | links in the footer |
-| `content/age.txt`, `pgp.txt` | embedded | shown in `<pre>`, emitted with `#asset(…)` |
-| `content/cv.pdf` | linked | linked, emitted with `#asset(…)` |
-| `content/portrait.txt` | the `me` document | – |
+| File                         | Dynamic (Rust)                    | Static (Typst)                             |
+| ---------------------------- | --------------------------------- | ------------------------------------------ |
+| `content/projects.toml`      | `include_str!` + `toml`           | `name` and `url`: the projects section     |
+| `content/profile.toml`       | all of it: words, links, contacts | only `link` and `contact`                  |
+| `content/polyring.toml`      | `<< o >>` in the footer           | links in the footer                        |
+| `content/age.txt`, `pgp.txt` | embedded                          | shown in `<pre>`, emitted with `#asset(…)` |
+| `content/cv.pdf`             | linked                            | linked, emitted with `#asset(…)`           |
+| `content/portrait.txt`       | the `me` document                 | –                                          |
 
 `static/llms.txt` is written by hand, as in glob. It follows
 [llmstxt.org](https://llmstxt.org). `static/robots.txt` points a crawler at the
@@ -307,19 +307,19 @@ the dynamic version runs at `/`, and a content page does not start it.
 Before a release that changes the look or the build, by hand:
 
 - Run `just build` and open `public/index.html`. The file must contain the
-      static version (with `boot.js` and without `<link data-trunk>`),
-      not the Trunk stub. Both builds write into one root and the entry document of
-      Trunk also has the name `index.html`.
+  static version (with `boot.js` and without `<link data-trunk>`),
+  not the Trunk stub. Both builds write into one root and the entry document of
+  Trunk also has the name `index.html`.
 - Run `just serve` and open `http://localhost:8080/`. The static version loads
-      and the console shows `/apex.js`; then the dynamic version replaces it.
-      `</>` in its footer goes to `/?static` in the same tab, and the static
-      version's link to the dynamic one goes back. Block WebAssembly (`delete window.WebAssembly` in the
-      console) and reload: the static version must stay.
+  and the console shows `/apex.js`; then the dynamic version replaces it.
+  `</>` in its footer goes to `/?static` in the same tab, and the static
+  version's link to the dynamic one goes back. Block WebAssembly (`delete window.WebAssembly` in the
+  console) and reload: the static version must stay.
 - Run `just static` alone. `public/index.html`,
-      `404.html`, `sitemap.xml`, `robots.txt`, `llms.txt`, `age.txt`, `pgp.txt`
-      and `cv.pdf` must exist, and `grep boot.js public/index.html` must
-      match.
+  `404.html`, `sitemap.xml`, `robots.txt`, `llms.txt`, `age.txt`, `pgp.txt`
+  and `cv.pdf` must exist, and `grep boot.js public/index.html` must
+  match.
 - Disable JavaScript and reload. The static version must not change, `/cv`
-      must work. There must be no redirect.
+  must work. There must be no redirect.
 - Test touch, keyboard and selection in the dynamic version. Test lichen, Unicode,
-      fractal and crash.
+  fractal and crash.

@@ -414,27 +414,55 @@ fn footer_ring_links_cover_their_labels_at_every_width() {
     }
 }
 
+/// A cell's text without OSC 8 sequences.
+fn visible(symbol: &str) -> String {
+    let mut text = symbol.to_string();
+    while let Some(start) = text.find("\x1b]8;;") {
+        let Some(end) = text[start..].find("\x1b\\") else {
+            break;
+        };
+        text.replace_range(start..start + end + 2, "");
+    }
+    text
+}
+
 #[test]
-fn body_links_to_urls_are_italic() {
+fn italic_marks_names_and_linked_words() {
     use ratatui::{backend::TestBackend, style::Modifier, Terminal};
 
     let (width, height) = (120u16, 40u16);
-    let mut app = App::new();
-    app.resize(width, height);
     let page = ui::portfolio_page(width as usize, height as usize);
-    for (index, offset) in page.offsets.iter().enumerate() {
-        app.select_section(index);
+    let italic_text = |section: usize| -> Vec<String> {
+        let mut app = App::new();
+        app.resize(width, height);
+        app.select_section(section);
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal.draw(|frame| ui::draw(frame, &app)).unwrap();
         let buffer = terminal.backend().buffer();
-        let rows = page.visible_rows(app.scroll_offset);
-        for link in page.links.iter().filter(|link| rows.contains(&link.row)) {
-            let x = (page.row_x(link.row) + link.start) as u16;
-            let y = (ui::BODY_Y + link.row - app.scroll_offset) as u16;
-            let italic = buffer[(x, y)].modifier.contains(Modifier::ITALIC);
-            let body_url =
-                link.row < page.footer_start && matches!(link.target, ui::LinkTarget::Url(_));
-            assert_eq!(italic, body_url, "section {index} at {offset}: {link:?}");
-        }
+        (0..height)
+            .map(|y| {
+                (0..width)
+                    .filter(|&x| buffer[(x, y)].modifier.contains(Modifier::ITALIC))
+                    .map(|x| visible(buffer[(x, y)].symbol()))
+                    .collect::<String>()
+            })
+            .filter(|text| !text.is_empty())
+            .collect()
+    };
+    let projects = italic_text(1);
+    let names: Vec<&str> = content::profile().projects.iter().map(|p| p.name).collect();
+    assert_eq!(projects[..names.len()], names[..], "only the names");
+    let contacts: Vec<&str> = content::profile()
+        .contacts
+        .iter()
+        .filter(|c| !c.url.is_empty())
+        .map(|c| c.label)
+        .collect();
+    assert!(italic_text(2).starts_with(&contacts.iter().map(|c| c.to_string()).collect::<Vec<_>>()));
+    let last = page.offsets.len() - 1;
+    for (index, section) in content::profile().sections.iter().enumerate() {
+        let words = italic_text(ui::FIXED_SECTIONS + index);
+        let word = section.links[0].word.to_string();
+        assert!(words.contains(&word) || index < last, "{}", section.title);
     }
 }

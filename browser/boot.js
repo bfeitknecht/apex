@@ -63,6 +63,9 @@
       return module.default("/apex_bg.wasm");
     })
     .catch(function (error) {
-      console.warn("apex: the dynamic version did not start, staying on the static version", error);
+      console.warn(
+        "apex: the dynamic version did not start, staying on the static version",
+        error,
+      );
     });
 })();

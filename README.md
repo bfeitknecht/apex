@@ -3,10 +3,10 @@
 The site at [0xbf.ch](https://0xbf.ch). One URL, one set of content, two
 versions.
 
-| Version | Made with | Source |
-| --- | --- | --- |
-| **static** | Typst, plain HTML | `static/` |
-| **dynamic** | Rust, Ratatui | `src/` |
+| Version     | Made with         | Source    |
+| ----------- | ----------------- | --------- |
+| **static**  | Typst, plain HTML | `static/` |
+| **dynamic** | Rust, Ratatui     | `src/`    |
 
 ```mermaid
 flowchart LR

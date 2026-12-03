@@ -77,13 +77,9 @@ fn draw_row(f: &mut Frame, app: &App, page: &PortfolioPage, index: usize, y: usi
             }
         }
     }
-    // Links in the body that leave for a URL are italic.
-    if index < page.footer_start {
-        for (_, link) in links().filter(|(_, l)| matches!(l.target, LinkTarget::Url(_))) {
-            let label = row.slice(link.start, link.end);
-            let width = label.trim_end_matches(['\\', ' ']).chars().count();
-            add_modifier(f, x + link.start, y, width, Modifier::ITALIC);
-        }
+    for (_, link) in links() {
+        let (start, end) = link.italic;
+        add_modifier(f, x + start, y, end - start, Modifier::ITALIC);
     }
     // Last, so that the selection style is already in the cells.
     for (_, link) in links() {

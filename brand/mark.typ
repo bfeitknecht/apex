@@ -6,7 +6,9 @@
 //   glyphs to keep them inside its edge.
 #let variant = sys.inputs.at("variant", default: "light")
 #let shape = sys.inputs.at("shape", default: "circle")
-#let (fill, ink) = if variant == "dark" { (white, black) } else { (black, white) }
+#let (fill, ink) = if variant == "dark" { (white, black) } else {
+  (black, white)
+}
 #let size = if shape == "circle" { 19pt } else { 23pt }
 
 #set page(width: 32pt, height: 32pt, margin: 0pt, fill: none)
@@ -15,7 +17,8 @@
 #let background = if shape == "circle" {
   circle(radius: 16pt, fill: fill, stroke: none)
 } else {
-  rect(width: 32pt, height: 32pt, fill: fill, stroke: none, radius: if shape == "rounded" { 7pt } else { 0pt })
+  rect(width: 32pt, height: 32pt, fill: fill, stroke: none, radius: if shape
+    == "rounded" { 7pt } else { 0pt })
 }
 #let at = box(fill: ink)[#text(fill: fill)[@]]
 

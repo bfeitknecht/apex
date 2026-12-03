@@ -4,10 +4,7 @@
   "formatter": {
     "external": {
       "command": "treefmt",
-      "arguments": [
-        "--stdin",
-        "{buffer_path}"
-      ]
+      "arguments": ["--stdin", "{buffer_path}"]
     }
   }
 }

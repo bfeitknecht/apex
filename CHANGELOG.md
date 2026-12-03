@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-03
+
 ### Changed
 
 - One section per destination replaces "hire me" and "click them": "hire me" (cv), "bla bla rambling" (blog) and "very art" (gallery). Their text lives in `content/profile.toml`; a `*word*` links to the destination of that name.
-- Links in the page body that open a URL are italic.
+- Italic: the project names, the contacts and the linked words of the sections. A project row is still one link.
 - `profile.toml`: `title` and `description` (was `site_title`, `site_description`); `lede` and `intro` are gone, the intro ends the description. The static version uses both in its `<head>`.
-- The `404` flickers through other typefaces: Helvetica, Georgia, Didot, Courier, Comic Sans, a gothic face and a pixel face. Reduced motion keeps Commit Mono.
+- The `404` is smaller and quieter.
+- Formatting: `treefmt` runs one formatter per file type (`nix fmt`, `just fmt`, CI, Zed); the whole tree is formatted.
+- Terminal hyperlinks keep the style of every part of a link, so an italic project name stays italic.
 
 ### Fixed
 
@@ -170,7 +174,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Docs and the help name the new ssh port: `-p 2222` (the sshmux; any username
   is apex).
-
 
 ## [0.1.10] - 2026-11-18
 

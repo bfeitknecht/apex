@@ -46,6 +46,8 @@ pub struct PageLink {
     pub start: usize,
     pub end: usize,
     pub target: LinkTarget,
+    /// Columns drawn in italic, empty for none.
+    pub italic: (usize, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -167,9 +169,14 @@ fn projects(page: &mut Builder, profile: &Profile) {
         let number = format!("#{:02}  ", index + 1);
         let indent = " ".repeat(5);
         let text = format!("{}{summary} \\", project.name);
+        let name = (number.len(), number.len() + project.name.chars().count());
         for (line, part) in page.wrap(&text, number.len()).into_iter().enumerate() {
-            let prefix = if line == 0 { &number } else { &indent };
-            page.link_row(format!("{prefix}{part}"), project.url);
+            let (prefix, italic) = if line == 0 {
+                (&number, name)
+            } else {
+                (&indent, (0, 0))
+            };
+            page.link_row(format!("{prefix}{part}"), project.url, italic);
         }
     }
 }
@@ -177,7 +184,8 @@ fn projects(page: &mut Builder, profile: &Profile) {
 fn contact(page: &mut Builder, profile: &Profile) {
     page.heading("== get in touch");
     for contact in profile.contacts {
-        page.link_row(format!("{} \\", contact.label), contact.url);
+        let label = (0, contact.label.chars().count());
+        page.link_row(format!("{} \\", contact.label), contact.url, label);
     }
 }
 
@@ -259,13 +267,21 @@ impl Builder {
                 start,
                 end,
                 target: LinkTarget::Url(url),
+                italic: (start, end),
             });
         }
     }
 
     /// Add a row that is a link over its whole width.
-    fn link_row(&mut self, text: String, url: &'static str) {
+    fn link_row(&mut self, text: String, url: &'static str, italic: (usize, usize)) {
         self.link(0, text.chars().count(), url);
+        if let Some(link) = self
+            .links
+            .last_mut()
+            .filter(|link| link.row == self.rows.len())
+        {
+            link.italic = italic;
+        }
         self.row(text);
     }
 
