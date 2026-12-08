@@ -1,4 +1,4 @@
-/* The dynamic version. boot.js loads the font (Commit Mono). */
+/* The dynamic version. boot.js loads the font (Commit Mono) and inlines this file. */
 html,
 body {
   width: 100%;
@@ -7,6 +7,8 @@ body {
   overscroll-behavior: none;
   overflow: hidden;
   background: #000;
+  /* The page handles every touch itself. A zoom would blur the canvas. */
+  touch-action: none;
 }
 /* cursor.js sets the class while the pointer is on the page, and draws the
    cell cursor instead. Safari can keep a hidden cursor after it leaves. */
@@ -74,9 +76,6 @@ canvas {
   html,
   body {
     background: #fff;
-  }
-  #grid {
-    filter: invert(1);
   }
   #lichen-pixels {
     filter: url(#lichen-light-tones) invert(1);

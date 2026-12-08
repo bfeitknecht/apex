@@ -276,6 +276,9 @@ fn run(document: &Document) -> Result<(), String> {
     let mut terminal =
         Terminal::new(TestBackend::new(1, 1)).map_err(|error| format!("terminal: {error}"))?;
     let lichen = LichenSurface::new(document);
+    let light = web_sys::window()
+        .and_then(|window| window.match_media("(prefers-color-scheme: light)").ok())
+        .flatten();
     let mut mirror = TextMirror::new(document);
     let mut last_frame: Option<f64> = None;
     let mut grid = (0, 0);
@@ -332,7 +335,8 @@ fn run(document: &Document) -> Result<(), String> {
                 Ok(_) => {
                     let buffer = terminal.backend().buffer();
                     let split = ui::BODY_Y as u16;
-                    painter.paint(buffer, viewport, split, browser.offset(), colony);
+                    let light = light.as_ref().is_some_and(web_sys::MediaQueryList::matches);
+                    painter.paint(buffer, viewport, split, browser.offset(), colony, light);
                     mirror.sync(buffer, rows, browser.metrics);
                 }
                 Err(draw) => error(&format!("draw: {draw}")),
