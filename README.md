@@ -55,15 +55,15 @@ The tag starts the image build and the GitHub release. Keel deploys the image.
 
 ```text
 content/    profile, projects, keys, CV
-src/        dynamic version: app, ui, visuals, frontends
+src/        dynamic version: app, ui, lichen, frontends
 static/     static version: Typst sources
 browser/    HTML shell and boot script of the browser frontend
-assets/     fonts and Unicode maps
+assets/     Commit Mono, the font of the dynamic version
 brand/      the 0xbf mark; every copy is listed in brand/README.md
 ```
 
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md): layers, rendering, keys, manual checks
-- [docs/details.md](docs/details.md): SSH settings, visuals, Polyring, Unicode data
+- [docs/details.md](docs/details.md): SSH settings, lichen, Polyring
 - Deployment: [infra](https://github.com/bfeitknecht/infra), `kubernetes/applications/apex`
