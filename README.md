@@ -31,7 +31,7 @@ ssh -p 2222 0xbf.ch
 ## Develop
 
 ```sh
-just serve    # build both versions, serve :8080 (needs Docker)
+just serve    # build both versions, serve :8080
 just native   # dynamic version in this terminal
 just ssh      # dynamic version over SSH (needs APEX_SSH_HOST_KEY)
 just check    # lints, tests, wasm32 build

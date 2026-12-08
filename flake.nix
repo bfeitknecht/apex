@@ -64,6 +64,8 @@
             # trunk takes the wasm-bindgen from PATH when its version matches Cargo.lock
             pkgs.wasm-bindgen-cli_0_2_130
             pkgs.typst
+            # `just serve`: the server of the container image
+            pkgs.static-web-server
             pkgs.uv
             # `just unicode`, `just polyring`
             (pkgs.python3.withPackages (ps: [ ps.fonttools ]))

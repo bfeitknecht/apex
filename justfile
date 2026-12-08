@@ -96,20 +96,15 @@ serve *flags:
             cp -R dist/. public/ ;;
         both) just build ;;
     esac
-    # The `/cv` rewrite, the 404 page and the headers are the ones that ship.
+    # The server, the `/cv` rewrite, the 404 page and the headers are the ones
+    # that ship (Dockerfile). The server comes from the flake: no container.
     # PORT picks the local port (default 8080): `PORT=8090 just serve --static`.
-    # IPv4 loopback only: Docker on macOS publishes [::] but does not pass IPv6
-    # to the container, so `localhost` (::1 first) would hang. Bound to
-    # 127.0.0.1, ::1 is refused at once and the browser falls back to IPv4.
     port="${PORT:-8080}"
     echo "serving on http://127.0.0.1:${port}/"
-    docker run --rm -p "127.0.0.1:${port}:8080" \
-        -v "{{ justfile_directory() }}/public:/public" \
-        -v "{{ justfile_directory() }}/sws.toml:/sws.toml:ro" \
-        -e SERVER_HOST=0.0.0.0 -e SERVER_PORT=8080 -e SERVER_ROOT=/public \
-        -e SERVER_ERROR_PAGE_404=./404.html -e SERVER_CONFIG_FILE=/sws.toml \
-        -e SERVER_CACHE_CONTROL_HEADERS=false -e SERVER_LOG_LEVEL=info \
-        joseluisq/static-web-server:2.44.1-alpine
+    SERVER_HOST=127.0.0.1 SERVER_PORT="$port" SERVER_ROOT=public \
+        SERVER_ERROR_PAGE_404=public/404.html SERVER_CONFIG_FILE=sws.toml \
+        SERVER_CACHE_CONTROL_HEADERS=false SERVER_LOG_LEVEL=info \
+        static-web-server
 
 # --------------------------------------------------------------- container, release
 
