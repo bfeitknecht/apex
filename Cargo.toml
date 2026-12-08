@@ -2,7 +2,7 @@
 name = "apex"
 version = "0.1.28"
 edition = "2021"
-description = "A monochrome, keyboard-first portfolio: Ratatui TUI, Ratzilla web app and SSH server"
+description = "A monochrome, keyboard-first portfolio: Ratatui TUI, browser app and SSH server"
 default-run = "apex"
 
 [dependencies]
@@ -26,11 +26,10 @@ tokio = { version = "1", features = [
   "time",
 ], optional = true }
 
-# Browser frontend (Ratzilla over WebGL2, falling back to Canvas 2D and DOM).
+# Browser frontend: a Canvas 2D painter of the Ratatui buffer.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"
 js-sys = "0.3"
-ratzilla = "0.3.1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
@@ -45,8 +44,8 @@ web-sys = { version = "0.3", features = [
   "HtmlElement",
   "ImageData",
   "KeyboardEvent",
+  "Location",
   "MouseEvent",
-  "Node",
   "Selection",
   "TextMetrics",
   "Touch",
@@ -65,3 +64,9 @@ ssh = ["dep:russh", "dep:tokio"]
 name = "ssh"
 path = "src/bin/ssh.rs"
 required-features = ["ssh"]
+
+# Small and fast enough: the browser downloads the wasm on every first visit.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

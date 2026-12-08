@@ -1,87 +1,119 @@
-/* Cell cursor and selection highlights drawn over the rendered canvas. */
+/* The cell cursor and the selection highlights, drawn over the canvas. */
 (() => {
+  const root = document.documentElement;
   const layer = document.getElementById("selectable-text");
   const cursor = document.getElementById("cell-cursor");
   const highlights = document.getElementById("selection-highlights");
-  let point = null,
-    mouseMode = false,
+  let point = null;
+  let queued = false;
+
+  function cell() {
+    const style = getComputedStyle(layer);
+    return [
+      parseFloat(style.getPropertyValue("--cell-width")),
+      parseFloat(style.getPropertyValue("--cell-height")),
+    ];
+  }
+
+  function hide() {
+    point = null;
+    cursor.style.display = "none";
+  }
+
+  // The pointer left the page: give the browser its own cursor back.
+  function leave() {
+    hide();
+    root.classList.remove("cell-cursor");
+  }
+
+  function show() {
     queued = false;
-  function showCursor() {
-    queued = false;
+    const selection = window.getSelection();
+    const [width, height] = cell();
+    // Over a link the lit link is the cursor.
+    const overLink =
+      getComputedStyle(layer).display !== "none" &&
+      layer.dataset.clickable === "true";
     if (
       !point ||
-      !mouseMode ||
-      (window.getSelection() && !window.getSelection().isCollapsed) ||
-      (getComputedStyle(layer).display !== "none" &&
-        layer.dataset.clickable === "true")
+      !width ||
+      !height ||
+      overLink ||
+      (selection && !selection.isCollapsed)
     ) {
       cursor.style.display = "none";
       return;
     }
-    const s = getComputedStyle(layer),
-      cw = parseFloat(s.getPropertyValue("--cell-width")),
-      ch = parseFloat(s.getPropertyValue("--cell-height"));
-    if (!cw || !ch) {
-      cursor.style.display = "none";
-      return;
-    }
-    cursor.style.width = cw + "px";
-    cursor.style.height = ch + "px";
-    cursor.style.left = Math.floor(point.x / cw) * cw + "px";
-    cursor.style.top = Math.floor(point.y / ch) * ch + "px";
-    cursor.style.display = "block";
+    Object.assign(cursor.style, {
+      display: "block",
+      width: width + "px",
+      height: height + "px",
+      left: Math.floor(point.x / width) * width + "px",
+      top: Math.floor(point.y / height) * height + "px",
+    });
   }
-  document.addEventListener("mousemove", (e) => {
-    point = { x: e.clientX, y: e.clientY };
-    mouseMode = true;
+
+  function move(event) {
+    point = { x: event.clientX, y: event.clientY };
+    root.classList.add("cell-cursor");
     if (!queued) {
       queued = true;
-      requestAnimationFrame(showCursor);
+      requestAnimationFrame(show);
+    }
+  }
+
+  document.addEventListener("mousemove", move);
+  // Fires when the pointer comes back, before it moves.
+  document.addEventListener("mouseover", move);
+  document.addEventListener("mouseout", (event) => {
+    if (!event.relatedTarget) {
+      leave();
     }
   });
-  document.addEventListener("keydown", (e) => {
-    if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
-      mouseMode = false;
-      cursor.style.display = "none";
+  window.addEventListener("blur", leave);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      leave();
+    }
+  });
+  // Typing and scrolling hide the cell cursor until the pointer moves.
+  document.addEventListener("keydown", (event) => {
+    if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) {
+      hide();
       layer.dataset.clickable = "false";
     }
   });
-  document.addEventListener(
-    "wheel",
-    () => {
-      mouseMode = false;
-      cursor.style.display = "none";
-    },
-    { passive: true },
-  );
-  document.addEventListener("mouseleave", () => {
-    mouseMode = false;
-    cursor.style.display = "none";
-  });
+  document.addEventListener("wheel", hide, { passive: true });
+
   // One rect per row, snapped to cells: overlaps would invert twice.
   function selection() {
-    showCursor();
+    show();
     highlights.replaceChildren();
-    const s = window.getSelection();
+    const selected = window.getSelection();
     if (
-      !s ||
-      s.isCollapsed ||
-      !s.rangeCount ||
-      !layer.contains(s.anchorNode) ||
-      !layer.contains(s.focusNode)
-    )
+      !selected ||
+      selected.isCollapsed ||
+      !selected.rangeCount ||
+      !layer.contains(selected.anchorNode) ||
+      !layer.contains(selected.focusNode)
+    ) {
       return;
-    const st = getComputedStyle(layer),
-      cw = parseFloat(st.getPropertyValue("--cell-width")),
-      ch = parseFloat(st.getPropertyValue("--cell-height"));
-    if (!cw || !ch) return;
+    }
+    const [width, height] = cell();
+    if (!width || !height) {
+      return;
+    }
     const rows = new Map();
-    for (const r of s.getRangeAt(0).getClientRects()) {
-      if (r.width <= 0 || r.height <= 0) continue;
-      const row = Math.floor((r.top + r.height / 2) / ch),
-        a = Math.round(r.left / cw),
-        b = Math.round(r.right / cw);
-      if (b <= a) continue;
+    for (const rect of selected.getRangeAt(0).getClientRects()) {
+      if (rect.width <= 0 || rect.height <= 0) {
+        continue;
+      }
+      const row = Math.floor((rect.top + rect.height / 2) / height);
+      const a = Math.round(rect.left / width);
+      const b = Math.round(rect.right / width);
+      if (b <= a) {
+        continue;
+      }
       const span = rows.get(row);
       rows.set(
         row,
@@ -89,15 +121,15 @@
       );
     }
     for (const [row, [a, b]] of rows) {
-      const d = document.createElement("div");
-      d.className = "selection-rect";
-      Object.assign(d.style, {
-        left: a * cw + "px",
-        top: row * ch + "px",
-        width: (b - a) * cw + "px",
-        height: ch + "px",
+      const rect = document.createElement("div");
+      rect.className = "selection-rect";
+      Object.assign(rect.style, {
+        left: a * width + "px",
+        top: row * height + "px",
+        width: (b - a) * width + "px",
+        height: height + "px",
       });
-      highlights.appendChild(d);
+      highlights.appendChild(rect);
     }
   }
   document.addEventListener("selectionchange", selection);

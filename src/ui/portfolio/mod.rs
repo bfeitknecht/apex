@@ -25,13 +25,16 @@ pub use page::{
 /// Column of the line that runs down the left side.
 const GUTTER_X: usize = 5;
 
+/// The page is laid out for `app.height`. A taller frame gets the rows that
+/// follow, so that a frontend can scroll by pixels.
 pub(super) fn draw(f: &mut Frame, app: &App) {
     let (width, height) = (f.area().width as usize, f.area().height as usize);
-    let page = portfolio_page(width, height);
+    let page = portfolio_page(width, app.height);
     let scroll = app.scroll_offset.min(page.max_scroll());
     nav::draw(f, app);
     draw_gutter(f, &page, scroll, height);
-    for row in page.visible_rows(scroll) {
+    let extra = height.saturating_sub(app.height);
+    for row in page.visible_rows(scroll, extra) {
         let y = BODY_Y + row - scroll;
         if row == page.footer_start {
             let marks = page.footer_marks.iter().copied();
