@@ -3,7 +3,7 @@
 //!
 //! All three drive the same [`crate::App`] and render through [`crate::ui`].
 //! The browser adapter only builds for `wasm32`, the SSH adapter only with the
-//! `ssh` feature, so a default native build pulls in neither Ratzilla nor russh.
+//! `ssh` feature, so a default native build pulls in neither web-sys nor russh.
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native;

@@ -1,141 +1,350 @@
-//! Browser frontend. Ratzilla draws the shared interface into WebGL2, with
-//! Canvas 2D and DOM as fallbacks. Two extra canvases enlarge the colony and the
-//! Unicode specimen beyond the character cells.
+//! Browser frontend. It draws the shared interface on a Canvas 2D, one glyph
+//! per cell. A transparent text layer mirrors the cells for selection and
+//! find, and a second canvas shows the colony as pixels.
+//!
+//! `?verbose` in the URL writes what happens to the console.
 
-mod events;
-mod keyboard;
-mod pointer;
-mod surfaces;
-mod touch;
-mod wheel;
-
-use std::cell::RefCell;
-use std::io;
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
-use ratzilla::ratatui::{backend::Backend, Terminal};
-use ratzilla::{CanvasBackend, CellSized, DomBackend, WebEventHandler, WebGl2Backend, WebRenderer};
+use ratatui::backend::TestBackend;
+use ratatui::Terminal;
+use wasm_bindgen::closure::Closure;
+use wasm_bindgen::convert::FromWasmAbi;
+use wasm_bindgen::JsCast;
+use web_sys::{AddEventListenerOptions, Document, EventTarget, HtmlCanvasElement};
 
 use crate::app::App;
 use crate::{ui, View};
 
-use surfaces::{LichenSurface, TextMirror, Viewport};
+thread_local! {
+    static VERBOSE: Cell<bool> = const { Cell::new(false) };
+}
 
-/// The application state shared with the event listeners.
-type Shared = Rc<RefCell<App>>;
+/// Write to the console when the URL has `?verbose`.
+macro_rules! log {
+    ($($arg:tt)*) => {
+        if $crate::frontends::browser::verbose() {
+            web_sys::console::log_1(&format!("apex: {}", format_args!($($arg)*)).into());
+        }
+    };
+}
 
-/// Pixels per character cell stay above this so the grid stays legible.
-const MIN_CELL_SIZE: usize = 2;
+mod input;
+mod lichen;
+mod mirror;
+mod painter;
 
-/// Viewport area in pixels that one cell should cover.
-const CELL_AREA: f64 = 500_000.0;
+use lichen::LichenSurface;
+use mirror::TextMirror;
+use painter::{Metrics, Painter};
+
+pub(crate) fn verbose() -> bool {
+    VERBOSE.with(Cell::get)
+}
+
+fn error(message: &str) {
+    web_sys::console::error_1(&format!("apex: {message}").into());
+}
+
+/// Pixels per lichen cell stay above this so the colony stays legible.
+const MIN_LICHEN_CELL: usize = 2;
+
+/// Viewport area in pixels that one lichen cell should cover.
+const LICHEN_CELL_AREA: f64 = 500_000.0;
+
+/// The state that the event listeners share with the frame loop.
+pub(crate) struct Browser {
+    pub app: App,
+    pub metrics: Metrics,
+    /// Rows the page has moved past `app.scroll_offset`, in `0.0..1.0`. Only
+    /// touch scrolls by pixels; every other input resets it.
+    pub fraction: f64,
+    /// The glide after a touch, in pixels per millisecond. Zero settles the
+    /// page on a whole row.
+    pub glide: Option<f64>,
+}
+
+type Shared = Rc<RefCell<Browser>>;
+
+impl Browser {
+    /// Whether the page scrolls by pixels in the current view.
+    fn smooth(&self) -> bool {
+        matches!(self.app.view, View::Portfolio(_)) && !self.app.help
+    }
+
+    /// The pixels the body rows move up.
+    fn offset(&self) -> f64 {
+        if self.smooth() {
+            self.metrics.snap(self.fraction * self.metrics.height)
+        } else {
+            0.0
+        }
+    }
+
+    /// The cell under the CSS pixel `(x, y)`.
+    pub fn cell_at(&self, x: f64, y: f64) -> (usize, usize) {
+        let body = (ui::BODY_Y as f64) * self.metrics.height;
+        let y = if y >= body { y + self.offset() } else { y };
+        (
+            (x.max(0.0) / self.metrics.width) as usize,
+            (y.max(0.0) / self.metrics.height) as usize,
+        )
+    }
+
+    /// Run a key command. Returns the URL to open.
+    pub fn command(&mut self, command: crate::app::Command) -> Option<&'static str> {
+        self.stop();
+        let before = self.app.view;
+        let url = self.app.apply(command);
+        log!("{command:?}: {before:?} -> {:?}", self.app.view);
+        url
+    }
+
+    /// Scroll by whole rows, as a wheel or a key does.
+    pub fn navigate(&mut self, rows: i32) {
+        self.stop();
+        self.app.navigate(rows);
+    }
+
+    /// Click the CSS pixel `(x, y)`. Returns the URL to open.
+    pub fn click(&mut self, x: f64, y: f64) -> Option<&'static str> {
+        let (column, row) = self.cell_at(x, y);
+        self.stop();
+        let url = self.app.click(column, row);
+        log!("click {column},{row}: {:?}, {url:?}", self.app.view);
+        url
+    }
+
+    /// Stop the glide and go to a whole row.
+    fn stop(&mut self) {
+        self.fraction = 0.0;
+        self.glide = None;
+    }
+
+    /// The current scroll position and its largest value.
+    fn scroll(&self) -> (usize, usize) {
+        let app = &self.app;
+        match app.view {
+            View::Portfolio(_) => (
+                app.scroll_offset,
+                ui::portfolio_page(app.width, app.height).max_scroll(),
+            ),
+            View::Document(document) => (
+                app.document_scroll,
+                ui::document_max_scroll(document, app.width, app.height),
+            ),
+            View::Lichen => (0, 0),
+        }
+    }
+
+    /// Move the page by `pixels`. Returns `false` when it did not move.
+    pub fn scroll_pixels(&mut self, pixels: f64) -> bool {
+        if self.app.help {
+            return false;
+        }
+        let target = self.fraction + pixels / self.metrics.height;
+        let whole = target.floor();
+        let (before, _) = self.scroll();
+        let before_fraction = self.fraction;
+        self.app.clear_hover();
+        if whole != 0.0 {
+            self.app.navigate(whole as i32);
+        }
+        let (after, max) = self.scroll();
+        let clamped = after as f64 != before as f64 + whole;
+        self.fraction = if clamped || after == max {
+            0.0
+        } else {
+            target - whole
+        };
+        if self.app.view == View::Lichen {
+            // Each row zooms the colony once. The rest carries over.
+            return whole != 0.0;
+        }
+        after != before || self.fraction != before_fraction
+    }
+
+    /// Bring the page a step closer to a whole row. Returns `false` once it is there.
+    pub fn settle(&mut self) -> bool {
+        if !self.smooth() || self.fraction == 0.0 {
+            self.fraction = 0.0;
+            return false;
+        }
+        let distance = self.fraction.round() - self.fraction;
+        if distance.abs() * self.metrics.height < 0.5 {
+            if self.fraction.round() == 1.0 {
+                self.app.navigate(1);
+            }
+            self.fraction = 0.0;
+            return false;
+        }
+        self.scroll_pixels(distance * self.metrics.height * 0.3)
+    }
+}
 
 /// Open `url` in the way the visitor expects.
 ///
-/// Call this only after the `App` borrow ends. Firefox dispatches events (for
-/// example `mouseleave`) synchronously inside `window.open`. A listener that
-/// borrows the state then panics, and the stuck borrow stops hover, wheel and
-/// drawing until a reload.
+/// Call this only after the state borrow ends. Firefox dispatches events (for
+/// example `mouseleave`) synchronously inside `window.open`.
 fn open(url: &str) {
     let Some(window) = web_sys::window() else {
         return;
     };
+    log!("open {url}");
     // Mail and the static version of this site replace the dynamic one in this tab.
-    if url.starts_with("mailto:") || url == crate::content::STATIC_URL {
-        let _ = window.open_with_url_and_target(url, "_self");
+    let opened = if url.starts_with("mailto:") || url == crate::content::STATIC_URL {
+        window.open_with_url_and_target(url, "_self")
     } else {
-        let _ = window.open_with_url_and_target_and_features(url, "_blank", "noopener,noreferrer");
+        window.open_with_url_and_target_and_features(url, "_blank", "noopener,noreferrer")
+    };
+    if opened.is_err() {
+        error(&format!("could not open {url}"));
     }
 }
 
-/// Install the panic hook, load the UI font, then start the renderer.
+/// Call `handler` for every `name` event on `target`. `passive: false` lets the
+/// handler call `prevent_default` on touch and wheel events.
+fn listen<E>(target: &EventTarget, name: &str, passive: bool, handler: impl FnMut(E) + 'static)
+where
+    E: FromWasmAbi + 'static,
+{
+    let options = AddEventListenerOptions::new();
+    options.set_passive(passive);
+    let closure = Closure::<dyn FnMut(E)>::new(handler);
+    let added = target.add_event_listener_with_callback_and_add_event_listener_options(
+        name,
+        closure.as_ref().unchecked_ref(),
+        &options,
+    );
+    if added.is_err() {
+        error(&format!("could not listen to {name}"));
+    }
+    // The listener lives as long as the page.
+    closure.forget();
+}
+
+/// The viewport in CSS pixels.
+fn viewport() -> (f64, f64) {
+    let window = web_sys::window().expect("a browser has a window");
+    let size = |value: Result<wasm_bindgen::JsValue, _>| {
+        value.ok().and_then(|v| v.as_f64()).unwrap_or(1.0).max(1.0)
+    };
+    (size(window.inner_width()), size(window.inner_height()))
+}
+
+/// Install the panic hook, load the font, then start the frame loop.
 pub fn start() {
     console_error_panic_hook::set_once();
-    wasm_bindgen_futures::spawn_local(async {
-        if let Some(document) = web_sys::window().and_then(|window| window.document()) {
-            let _ =
-                wasm_bindgen_futures::JsFuture::from(document.fonts().load("16px 'Commit Mono'"))
-                    .await;
-        }
-        if let Err(error) = initialize() {
-            web_sys::console::error_1(&error.to_string().into());
-        }
-    });
-}
-
-/// Prefer WebGL2, then Canvas 2D, then the DOM backend.
-fn initialize() -> io::Result<()> {
-    use ratzilla::backend::webgl2::{FontAtlasConfig, WebGl2BackendOptions};
-
-    let options = WebGl2BackendOptions::new()
-        .disable_auto_css_resize()
-        .font_atlas_config(FontAtlasConfig::dynamic(
-            &["Commit Mono", "monospace"],
-            16.0,
-        ));
-    if let Ok(backend) = WebGl2Backend::new_with_options(options) {
-        return run(backend);
-    }
-    if let Ok(backend) = CanvasBackend::new() {
-        return run(backend);
-    }
-    run(DomBackend::new()?)
-}
-
-fn run<B>(backend: B) -> io::Result<()>
-where
-    B: Backend<Error = io::Error> + WebEventHandler + CellSized + 'static,
-{
-    let window = web_sys::window().expect("window");
-    let document = window.document().expect("document");
-
-    let state: Shared = Rc::new(RefCell::new(App::new()));
-    let mut terminal = Terminal::new(backend)?;
-    let (cell_width, cell_height) = terminal.backend().cell_size_css_px();
-    surfaces::set_cell_size(cell_width as f64, cell_height as f64);
-    pointer::install(&mut terminal, &document, &state);
-    keyboard::install(&window, &state)?;
-    wheel::install(&window, &state);
-    touch::install(&window, &state);
-    pointer::focus_canvas(&document);
-
-    let colony_surface = LichenSurface::new(&document);
-    let mut mirror = TextMirror::new(&document);
-    let mut last_frame = 0.0;
-
-    terminal.draw_web(move |frame| {
-        let mut app = state.borrow_mut();
-        let area = frame.area();
-        app.resize(area.width, area.height);
-
-        let viewport = Viewport::current();
-        let cell_size = ((viewport.width * viewport.height / CELL_AREA).sqrt().ceil() as usize)
-            .max(MIN_CELL_SIZE);
-        let columns = (viewport.width / cell_size as f64).ceil() as usize;
-        let rows = (viewport.height / cell_size as f64).ceil() as usize;
-
-        let now = js_sys::Date::now();
-        let elapsed = if last_frame == 0.0 {
-            0
-        } else {
-            (now - last_frame).max(0.0) as u64
+    let window = web_sys::window().expect("a browser has a window");
+    let search = window.location().search().unwrap_or_default();
+    let verbose = search
+        .trim_start_matches('?')
+        .split('&')
+        .any(|part| part == "verbose" || part.starts_with("verbose="));
+    VERBOSE.with(|cell| cell.set(verbose));
+    wasm_bindgen_futures::spawn_local(async move {
+        let Some(document) = window.document() else {
+            return error("no document");
         };
-        last_frame = now;
-
-        if app.view == View::Lichen {
-            app.lichen.resize(columns, rows);
-        }
-        app.tick(elapsed);
-
-        ui::draw(frame, &app);
-
-        mirror.set_visible(app.view != View::Lichen || app.help);
-        mirror.sync(frame, viewport);
-
-        colony_surface.set_visible(app.view == View::Lichen && !app.help);
-        if app.view == View::Lichen {
-            colony_surface.paint(&app.lichen, columns, rows, cell_size);
+        let font = wasm_bindgen_futures::JsFuture::from(document.fonts().load(painter::FONT)).await;
+        let faces = font.map(|faces| js_sys::Array::from(&faces).length());
+        log!("font: {faces:?} faces loaded");
+        if let Err(message) = run(&document) {
+            error(&message);
         }
     });
+}
+
+fn run(document: &Document) -> Result<(), String> {
+    let canvas: HtmlCanvasElement = document
+        .get_element_by_id("grid")
+        .and_then(|element| element.dyn_into().ok())
+        .ok_or("no #grid canvas")?;
+    let mut painter = Painter::new(canvas).ok_or("no 2D context")?;
+    let metrics = painter.metrics();
+    log!("cell {metrics:?}, device pixel ratio {}", painter::ratio());
+
+    let state: Shared = Rc::new(RefCell::new(Browser {
+        app: App::new(),
+        metrics,
+        fraction: 0.0,
+        glide: None,
+    }));
+    input::install(document, &state);
+
+    let mut terminal =
+        Terminal::new(TestBackend::new(1, 1)).map_err(|error| format!("terminal: {error}"))?;
+    let lichen = LichenSurface::new(document);
+    let mut mirror = TextMirror::new(document);
+    let mut last_frame: Option<f64> = None;
+    let mut grid = (0, 0);
+
+    // The loop holds itself and runs as long as the page.
+    let frame: FrameLoop = Rc::new(OnceCell::new());
+    let next = frame.clone();
+    let _ = frame.set(Closure::new(move |now: f64| {
+        let elapsed = last_frame.map_or(0, |last| (now - last).max(0.0) as u64);
+        last_frame = Some(now);
+        // A listener holds the state: draw on the next frame.
+        if let Ok(mut browser) = state.try_borrow_mut() {
+            let browser = &mut *browser;
+            let viewport = viewport();
+            let (columns, rows) = browser.metrics.grid(viewport);
+            if (columns, rows) != grid {
+                log!("grid {columns}x{rows} for {viewport:?}");
+                grid = (columns, rows);
+                browser.stop();
+            }
+            input::glide(browser, elapsed as f64);
+            let app = &mut browser.app;
+            app.resize(columns, rows);
+            if app.view == View::Lichen {
+                let size = ((viewport.0 * viewport.1 / LICHEN_CELL_AREA).sqrt().ceil() as usize)
+                    .max(MIN_LICHEN_CELL);
+                let (width, height) = (
+                    (viewport.0 / size as f64).ceil() as usize,
+                    (viewport.1 / size as f64).ceil() as usize,
+                );
+                app.lichen.resize(width, height);
+                app.tick(elapsed);
+                lichen.paint(&app.lichen, size);
+            } else {
+                app.tick(elapsed);
+            }
+            let colony = app.view == View::Lichen && !app.help;
+            lichen.set_visible(colony);
+            mirror.set_visible(!colony);
+
+            // One row more than the app has: it shows below while the page moves.
+            let height = rows + u16::from(browser.smooth());
+            terminal.backend_mut().resize(columns, height);
+            match terminal.draw(|frame| ui::draw(frame, &browser.app)) {
+                Ok(_) => {
+                    let buffer = terminal.backend().buffer();
+                    let split = ui::BODY_Y as u16;
+                    painter.paint(buffer, viewport, split, browser.offset(), colony);
+                    mirror.sync(buffer, rows, browser.metrics);
+                }
+                Err(draw) => error(&format!("draw: {draw}")),
+            }
+        }
+        request_frame(&next);
+    }));
+    request_frame(&frame);
     Ok(())
+}
+
+type FrameLoop = Rc<OnceCell<Closure<dyn FnMut(f64)>>>;
+
+/// Run the frame loop again on the next animation frame.
+fn request_frame(frame: &FrameLoop) {
+    if let (Some(window), Some(callback)) = (web_sys::window(), frame.get()) {
+        if window
+            .request_animation_frame(callback.as_ref().unchecked_ref())
+            .is_err()
+        {
+            error("no animation frame");
+        }
+    }
 }

@@ -98,14 +98,15 @@ impl PortfolioPage {
             .unwrap_or(0)
     }
 
-    /// Rows on screen. The footer shows only at the end of the page.
-    pub fn visible_rows(&self, scroll: usize) -> Range<usize> {
+    /// Rows on screen, and `extra` rows below them. The footer shows only at
+    /// the end of the page.
+    pub fn visible_rows(&self, scroll: usize, extra: usize) -> Range<usize> {
         let end = if scroll == self.max_scroll() {
             self.rows.len()
         } else {
             self.footer_start
         };
-        scroll..end.min(scroll + self.viewport)
+        scroll..end.min(scroll + self.viewport + extra)
     }
 
     /// The link at a screen position.

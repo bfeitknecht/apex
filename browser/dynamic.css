@@ -1,12 +1,4 @@
-@font-face {
-  font-family: "Commit Mono";
-  src: url("CommitMono-400-Regular.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: block;
-}
-
-/* dvh: on iOS the footer is behind the toolbar with vh. */
+/* The dynamic version. boot.js loads the font (Commit Mono). */
 html,
 body {
   width: 100%;
@@ -15,70 +7,50 @@ body {
   overscroll-behavior: none;
   overflow: hidden;
   background: #000;
+}
+/* cursor.js sets the class while the pointer is on the page, and draws the
+   cell cursor instead. Safari can keep a hidden cursor after it leaves. */
+html.cell-cursor,
+html.cell-cursor * {
   cursor: none;
-}
-body {
-  font-family: "Commit Mono", monospace;
-}
-pre {
-  font-family: "Commit Mono", monospace;
-  font-size: 16px;
-  line-height: 1;
-  margin: 0;
 }
 canvas {
   display: block;
 }
+#grid,
+#lichen-pixels,
 #selectable-text {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+}
+#grid {
+  z-index: 1;
+}
+#lichen-pixels {
+  display: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 2;
+}
+#selectable-text {
+  right: 0;
+  bottom: 0;
   z-index: 4;
   margin: 0;
+  font:
+    16px "Commit Mono",
+    monospace;
   color: transparent;
   background: transparent;
   white-space: pre;
   overflow: hidden;
   user-select: text;
-  cursor: none;
   outline: none;
 }
 #selectable-text::selection {
   color: transparent;
   background: transparent;
-}
-body > canvas:not(#lichen-pixels):not(#unicode-glyph) {
-  width: 100vw !important;
-  height: 100vh !important;
-  height: 100dvh !important;
-}
-#unicode-glyph {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-  display: none;
-}
-#lichen-pixels {
-  position: fixed;
-  inset: 0;
-  width: 320px;
-  height: 200px;
-  image-rendering: pixelated;
-  pointer-events: none;
-  z-index: 2;
-}
-@media (prefers-color-scheme: light) {
-  html,
-  body {
-    background: #fff;
-  }
-  canvas,
-  body > div:not(#dynamic-shell):not(#cell-cursor):not(#selection-highlights) {
-    filter: invert(1);
-  }
-  #lichen-pixels {
-    filter: url(#lichen-light-tones) invert(1);
-  }
 }
 /* Snap greys to the text colour, then invert. #dynamic-shell must not get a
    filter (it would become the backdrop root), and mix-blend-mode does not blend
@@ -92,16 +64,26 @@ body > canvas:not(#lichen-pixels):not(#unicode-glyph) {
   backdrop-filter: grayscale(1) brightness(4) invert(1);
   z-index: 6;
 }
-@media (prefers-color-scheme: light) {
-  #cell-cursor,
-  .selection-rect {
-    -webkit-backdrop-filter: grayscale(1) invert(1) brightness(4);
-    backdrop-filter: grayscale(1) invert(1) brightness(4);
-  }
-}
 #cell-cursor {
   display: none;
 }
 #selection-highlights {
   display: contents;
+}
+@media (prefers-color-scheme: light) {
+  html,
+  body {
+    background: #fff;
+  }
+  #grid {
+    filter: invert(1);
+  }
+  #lichen-pixels {
+    filter: url(#lichen-light-tones) invert(1);
+  }
+  #cell-cursor,
+  .selection-rect {
+    -webkit-backdrop-filter: grayscale(1) invert(1) brightness(4);
+    backdrop-filter: grayscale(1) invert(1) brightness(4);
+  }
 }
