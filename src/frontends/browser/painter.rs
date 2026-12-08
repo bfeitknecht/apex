@@ -2,6 +2,8 @@
 //!
 //! Colours and styles follow the old WebGL renderer: `Reset` is white on
 //! black, `REVERSED` swaps the two, and the underline lies at 0.9 of the cell.
+//! The light scheme inverts every colour here. A CSS filter would do the
+//! same, but WebKit can draw a filtered canvas at a lower resolution.
 
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
@@ -46,7 +48,7 @@ pub struct Painter {
     context: CanvasRenderingContext2d,
     metrics: Metrics,
     /// What the canvas shows now. An equal frame is not painted again.
-    painted: Option<(Buffer, f64, bool)>,
+    painted: Option<(Buffer, f64, bool, bool)>,
 }
 
 impl Painter {
@@ -72,7 +74,8 @@ impl Painter {
     }
 
     /// Paint `buffer` over the viewport. Rows from `split` on move up by
-    /// `offset` pixels. `blank` paints only the background.
+    /// `offset` pixels. `blank` paints only the background. `light` inverts
+    /// the colours.
     pub fn paint(
         &mut self,
         buffer: &Buffer,
@@ -80,6 +83,7 @@ impl Painter {
         split: u16,
         offset: f64,
         blank: bool,
+        light: bool,
     ) {
         let ratio = ratio();
         let (width, height) = (
@@ -102,8 +106,11 @@ impl Painter {
         if self
             .painted
             .as_ref()
-            .is_some_and(|(last, last_offset, last_blank)| {
-                last == buffer && *last_offset == offset && *last_blank == blank
+            .is_some_and(|(last, last_offset, last_blank, last_light)| {
+                last == buffer
+                    && *last_offset == offset
+                    && *last_blank == blank
+                    && *last_light == light
             })
         {
             return;
@@ -113,10 +120,13 @@ impl Painter {
         let cell = self.metrics.height;
         let _ = context.set_transform(ratio, 0.0, 0.0, ratio, 0.0, 0.0);
         context.set_text_baseline("alphabetic");
-        context.set_fill_style_str("#000");
+        let mut pen = Pen {
+            invert: if light { WHITE } else { BLACK },
+            ..Pen::default()
+        };
+        pen.fill(context, BLACK);
         context.fill_rect(0.0, 0.0, viewport.0, viewport.1);
         if !blank {
-            let mut pen = Pen::default();
             for row in split..buffer.area.height {
                 self.row(&mut pen, buffer, row, row as f64 * cell - offset);
             }
@@ -128,7 +138,7 @@ impl Painter {
                 self.row(&mut pen, buffer, row, row as f64 * cell);
             }
         }
-        self.painted = Some((buffer.clone(), offset, blank));
+        self.painted = Some((buffer.clone(), offset, blank, light));
     }
 
     fn row(&self, pen: &mut Pen, buffer: &Buffer, row: u16, top: f64) {
@@ -176,10 +186,13 @@ const BLACK: u32 = 0x000000;
 struct Pen {
     fill: Option<u32>,
     font: Option<Modifier>,
+    /// XOR mask: white in the light scheme.
+    invert: u32,
 }
 
 impl Pen {
     fn fill(&mut self, context: &CanvasRenderingContext2d, rgb: u32) {
+        let rgb = rgb ^ self.invert;
         if self.fill != Some(rgb) {
             context.set_fill_style_str(&format!("#{rgb:06x}"));
             self.fill = Some(rgb);
