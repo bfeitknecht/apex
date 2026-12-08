@@ -22,6 +22,8 @@ const ESCAPE_TIMEOUT: Duration = Duration::from_millis(70);
 /// Alternate screen, hidden cursor, cleared.
 const ENTER: &[u8] = b"\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H";
 const LEAVE: &[u8] = b"\x1b[0m\x1b[?25h\x1b[?1049l";
+/// Default colours, then a blank screen.
+const CLEAR: &[u8] = b"\x1b[0m\x1b[2J";
 
 pub type Size = (u16, u16);
 
@@ -139,6 +141,16 @@ async fn send(handle: &Handle, channel: ChannelId, bytes: Vec<u8>) -> io::Result
         .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "SSH client disconnected"))
 }
 
+/// A terminal with a fixed viewport that never asks the server's tty for its size.
+fn terminal(output: &Output, size: Size) -> io::Result<Terminal<CrosstermBackend<Output>>> {
+    Terminal::with_options(
+        CrosstermBackend::new(output.clone()),
+        TerminalOptions {
+            viewport: Viewport::Fixed(Rect::new(0, 0, size.0, size.1)),
+        },
+    )
+}
+
 /// The app and the terminal it draws into.
 struct Screen {
     app: App,
@@ -150,23 +162,23 @@ struct Screen {
 impl Screen {
     fn new(size: Size) -> io::Result<Self> {
         let output = Output::default();
-        let terminal = Terminal::with_options(
-            CrosstermBackend::new(output.clone()),
-            TerminalOptions {
-                viewport: Viewport::Fixed(Rect::new(0, 0, size.0, size.1)),
-            },
-        )?;
         Ok(Self {
             app: App::new(),
             size,
+            terminal: terminal(&output, size)?,
             output,
-            terminal,
         })
     }
 
+    /// Replace the terminal with an empty one of the new size and clear the screen.
+    /// `Terminal::resize` reads the size of the server's own tty and fails without one.
+    /// The empty terminal has no previous frame, so the next render paints every cell.
     fn resize(&mut self, size: Size) -> io::Result<()> {
         self.size = size;
-        self.terminal.resize(Rect::new(0, 0, size.0, size.1))
+        self.terminal = terminal(&self.output, size)?;
+        // Discard the cursor bytes that the old terminal writes when it is dropped.
+        self.output.take()?;
+        io::Write::write_all(&mut self.output, CLEAR)
     }
 
     /// The bytes that bring the client's terminal up to date.
@@ -193,5 +205,47 @@ mod tests {
         let idle = screen.render().unwrap().len();
         screen.app.apply(crate::app::Command::SectionNext);
         assert!(screen.render().unwrap().len() > idle);
+    }
+
+    #[test]
+    fn a_resize_clears_and_repaints_in_every_view() {
+        use crate::app::Command;
+        use crate::content::Document;
+        let views: [fn(&mut App); 6] = [
+            |_| {},
+            |app| app.key('G'),
+            |app| {
+                app.apply(Command::FocusNext);
+                app.apply(Command::FocusNext);
+            },
+            |app| app.key('?'),
+            |app| app.view = View::Document(Document::Pgp),
+            |app| app.view = View::Lichen,
+        ];
+        let sizes = [
+            (240, 120),
+            (20, 8),
+            (100, 30),
+            (21, 119),
+            (239, 9),
+            (80, 24),
+        ];
+        for set_view in views {
+            let mut screen = Screen::new((80, 24)).unwrap();
+            set_view(&mut screen.app);
+            screen.render().unwrap();
+            for size in sizes {
+                screen.resize(size).unwrap();
+                let bytes = screen.render().unwrap();
+                assert!(
+                    bytes.starts_with(CLEAR),
+                    "no clear after resize to {size:?}"
+                );
+                assert!(
+                    bytes.len() > CLEAR.len(),
+                    "no repaint after resize to {size:?}"
+                );
+            }
+        }
     }
 }
