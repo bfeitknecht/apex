@@ -1,7 +1,6 @@
 //! Keyboard input, after a frontend has decoded its own events.
 
 use super::{App, Focus, View};
-use crate::visuals::VISUALS;
 
 /// Everything a key can mean. Every frontend decodes its events into this.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +24,9 @@ impl App {
     /// Run a command. Returns a URL when the visitor opened a link.
     pub fn apply(&mut self, command: Command) -> Option<&'static str> {
         self.clear_hover();
+        if command != Command::Activate {
+            self.logo_presses = 0;
+        }
         match command {
             Command::Back => self.back(),
             Command::Activate => return self.activate(),
@@ -52,7 +54,6 @@ impl App {
 
     /// Apply a character key.
     pub fn key(&mut self, key: char) {
-        self.logo.reset();
         self.clear_hover();
         if !matches!(key, 'n' | 'N') {
             self.unfocus_nav();
@@ -68,7 +69,7 @@ impl App {
         let second_g = key == 'g' && self.pending_g;
         self.pending_g = key == 'g' && !second_g;
         match key {
-            '1'..='9' => self.select_digit(key as usize - '1' as usize),
+            '1'..='9' => self.select_section(key as usize - '1' as usize),
             'h' => self.change_section(-1),
             'l' => self.change_section(1),
             'j' => self.navigate(1),
@@ -81,28 +82,17 @@ impl App {
         }
     }
 
-    /// Digits jump to sections and never open the hidden menu.
-    fn select_digit(&mut self, index: usize) {
-        if index < crate::ui::section_count() {
-            self.select_section(index);
-        }
-    }
-
     fn visual_key(&mut self, key: char) {
-        match self.view {
-            View::Lichen => match key {
-                '+' | '=' => self.lichen.pacer.faster(),
-                '-' => self.lichen.pacer.slower(),
-                '0' => self.lichen.pacer.reset_speed(),
-                ' ' => self.lichen.pacer.toggle_pause(),
-                'r' => self.lichen.reset((self.seed)()),
-                _ => {}
-            },
-            View::Unicode if key == 'r' => {
-                if let Some(unicode) = self.unicode.as_mut() {
-                    unicode.shuffle();
-                }
-            }
+        if self.view != View::Lichen {
+            return;
+        }
+        let pacer = &mut self.lichen.pacer;
+        match key {
+            '+' | '=' => pacer.faster(),
+            '-' => pacer.slower(),
+            '0' => pacer.reset_speed(),
+            ' ' => pacer.toggle_pause(),
+            'r' => self.lichen.reset((self.seed)()),
             _ => {}
         }
     }
@@ -113,7 +103,6 @@ impl App {
                 self.unfocus_link();
                 self.set_scroll(0);
             }
-            View::Visuals => self.menu = 0,
             View::Document(_) => self.document_scroll = 0,
             _ => {}
         }
@@ -125,7 +114,6 @@ impl App {
                 self.unfocus_link();
                 self.set_scroll(usize::MAX);
             }
-            View::Visuals => self.menu = VISUALS.len() - 1,
             View::Document(document) => {
                 self.document_scroll = self.document_max_scroll(document);
             }

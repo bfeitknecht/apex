@@ -4,7 +4,6 @@
 //! input into [`Command`]s and pointer calls, calls [`App::tick`] once per
 //! frame and draws with [`crate::ui::draw`].
 
-mod clock;
 mod focus;
 mod input;
 mod pointer;
@@ -13,8 +12,7 @@ mod pointer;
 mod tests;
 
 use crate::ui;
-use crate::visuals::{Lichen, Unicode, Visual, VISUALS};
-use clock::TapCounter;
+use crate::visuals::Lichen;
 
 pub use crate::content::Document;
 pub use focus::Focus;
@@ -26,30 +24,10 @@ pub use pointer::Target;
 pub enum View {
     /// The portfolio, with the index of the section in view.
     Portfolio(usize),
-    /// The hidden menu that lists the visuals.
-    Visuals,
-    Unicode,
+    /// The hidden lichen colony: Enter three times on the logo.
     Lichen,
     /// A footer document, read inside the terminal.
     Document(Document),
-}
-
-impl View {
-    /// Whether this view draws a [`crate::visuals`] visual.
-    pub fn is_visual(self) -> bool {
-        matches!(self, Self::Unicode | Self::Lichen)
-    }
-}
-
-/// How far the browser has got with loading the specimen's font.
-#[cfg(target_arch = "wasm32")]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FontStatus {
-    #[default]
-    NotRequested,
-    Loading,
-    Ready,
-    Failed,
 }
 
 pub struct App {
@@ -60,21 +38,14 @@ pub struct App {
 
     pub scroll_offset: usize,
     pub document_scroll: usize,
-    /// Index into `VISUALS`, the highlighted entry of the hidden menu.
-    pub menu: usize,
-    /// Section to return to from the hidden menu.
-    previous: usize,
 
     pub focus: Option<Focus>,
     pub hovered: Option<Target>,
-    logo: TapCounter,
+    /// Enter presses on the focused logo in a row.
+    logo_presses: u8,
     pending_g: bool,
 
     pub lichen: Lichen,
-    /// Built on first use: parsing the catalogue takes a few milliseconds.
-    pub unicode: Option<Unicode>,
-    #[cfg(target_arch = "wasm32")]
-    pub unicode_font_status: FontStatus,
     seed: fn() -> u64,
 }
 
@@ -84,12 +55,26 @@ impl Default for App {
     }
 }
 
+/// A seed from the wall clock (and the browser's random source).
+fn seed() -> u64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        (js_sys::Date::now() as u64) ^ ((js_sys::Math::random() * u32::MAX as f64) as u64)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(41, |elapsed| elapsed.as_nanos() as u64)
+    }
+}
+
 impl App {
     pub fn new() -> Self {
-        Self::with_seed(clock::seed)
+        Self::with_seed(seed)
     }
 
-    /// An app whose visuals draw their seeds from `seed`.
+    /// An app whose colony draws its seeds from `seed`.
     pub fn with_seed(seed: fn() -> u64) -> Self {
         Self {
             view: View::Portfolio(0),
@@ -98,16 +83,11 @@ impl App {
             help: false,
             scroll_offset: 0,
             document_scroll: 0,
-            menu: 0,
-            previous: 0,
             focus: None,
             hovered: None,
-            logo: TapCounter::default(),
+            logo_presses: 0,
             pending_g: false,
             lichen: Lichen::new(seed()),
-            unicode: None,
-            #[cfg(target_arch = "wasm32")]
-            unicode_font_status: FontStatus::NotRequested,
             seed,
         }
     }
@@ -122,16 +102,17 @@ impl App {
                 let max = self.document_max_scroll(document);
                 self.document_scroll = self.document_scroll.min(max);
             }
-            _ => {}
+            View::Lichen => {}
         }
     }
 
-    /// Advance the visual in view. Returns `true` when a new frame is due.
+    /// Advance the colony when it is in view. Returns `true` when a new frame is due.
     pub fn tick(&mut self, elapsed_ms: u64) -> bool {
         if self.view != View::Lichen {
             self.lichen.pacer.reset_clock();
+            return false;
         }
-        self.view == View::Lichen && self.lichen.advance(elapsed_ms)
+        self.lichen.advance(elapsed_ms)
     }
 
     fn page(&self) -> ui::PortfolioPage {
@@ -142,12 +123,12 @@ impl App {
         ui::document_max_scroll(document, self.width, self.height)
     }
 
-    /// Index of the section in view, or `section_count()` in the menu and the visuals.
+    /// Index of the section in view, or `section_count()` in the colony.
     pub fn nav_index(&self) -> usize {
         match self.view {
             View::Portfolio(index) => index,
             View::Document(_) => self.page().active(self.scroll_offset),
-            _ => ui::section_count(),
+            View::Lichen => ui::section_count(),
         }
     }
 
@@ -158,33 +139,24 @@ impl App {
         self.view = View::Portfolio(page.active(self.scroll_offset));
     }
 
-    /// Jump to a portfolio section, or open the hidden menu for `section_count()`.
+    /// Jump to a portfolio section.
     pub fn select_section(&mut self, index: usize) {
         self.help = false;
         self.pending_g = false;
         self.focus = None;
         self.clear_link_hover();
-        if index < ui::section_count() {
-            self.set_scroll(self.page().offsets[index]);
-            return;
+        if let Some(&offset) = self.page().offsets.get(index) {
+            self.set_scroll(offset);
         }
-        if let View::Portfolio(section) = self.view {
-            self.previous = section;
-        }
-        self.view = View::Visuals;
-        self.menu = 0;
     }
 
-    /// Left and right: the previous or next section or menu entry.
+    /// Left and right: the previous or next section.
     pub fn change_section(&mut self, delta: i32) {
         self.clear_hover();
-        match self.view {
-            View::Visuals => self.move_menu(delta),
-            _ => self.select_section(shift(self.nav_index(), delta, ui::section_count() - 1)),
-        }
+        self.select_section(shift(self.nav_index(), delta, ui::section_count() - 1));
     }
 
-    /// Up and down: scroll or move within the current view.
+    /// Up and down: scroll, or zoom the colony.
     pub fn navigate(&mut self, delta: i32) {
         if self.help {
             return;
@@ -199,45 +171,17 @@ impl App {
                 let max = self.document_max_scroll(document);
                 self.document_scroll = shift(self.document_scroll, delta, max);
             }
-            View::Visuals => self.move_menu(delta),
             View::Lichen => self.lichen.pixelate(delta),
-            View::Unicode => {
-                if let Some(unicode) = self.unicode.as_mut() {
-                    unicode.walk(delta);
-                }
-            }
         }
     }
 
-    fn move_menu(&mut self, delta: i32) {
-        self.menu = shift(self.menu, delta, VISUALS.len() - 1);
-    }
-
-    /// Open a visual from the hidden menu.
-    pub fn open(&mut self, visual: Visual) {
-        self.help = false;
-        self.clear_hover();
-        self.view = match visual {
-            Visual::Unicode => {
-                self.unicode
-                    .get_or_insert_with(|| Unicode::new((self.seed)()));
-                View::Unicode
-            }
-            Visual::Lichen => View::Lichen,
-        };
-    }
-
-    /// Close the help, or leave a visual, the menu or a document.
+    /// Close the help, or go back to the portfolio where it was.
     pub fn back(&mut self) {
         if self.help {
             self.help = false;
-            return;
-        }
-        match self.view {
-            View::Visuals => self.view = View::Portfolio(self.previous),
-            View::Document(_) => self.set_scroll(self.scroll_offset),
-            View::Portfolio(_) => {}
-            _ => self.view = View::Visuals,
+        } else if !matches!(self.view, View::Portfolio(_)) {
+            self.clear_hover();
+            self.set_scroll(self.scroll_offset);
         }
     }
 }

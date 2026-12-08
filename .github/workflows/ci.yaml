@@ -55,9 +55,7 @@ jobs:
           test -f dist/boot.js
           test -f dist/dynamic.css
           test -f dist/cursor.js
-          test -f dist/NotoSansKhmer-Regular.ttf
-          test -f dist/Unifont-17.0.05.otf
-          test -f dist/UNICODE-LICENSE.txt
+          test -f dist/CommitMono-400-Regular.otf
 
   static:
     runs-on: ubuntu-latest

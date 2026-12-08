@@ -1,8 +1,6 @@
-//! What the browser paints besides the Ratatui cells: two canvases on top of
+//! What the browser paints besides the Ratatui cells: a canvas on top of
 //! them and a transparent text layer.
 
-mod fonts;
-mod glyph;
 mod lichen;
 mod mirror;
 mod viewport;
@@ -10,8 +8,6 @@ mod viewport;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, Document, HtmlCanvasElement};
 
-pub use fonts::FontCache;
-pub use glyph::GlyphSurface;
 pub use lichen::LichenSurface;
 pub use mirror::TextMirror;
 pub use viewport::{set_cell_size, Viewport};
