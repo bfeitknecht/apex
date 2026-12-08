@@ -189,8 +189,10 @@ the selection is one rect per row, snapped to whole cells.
 built-in functions `document(path, …)` and `asset(path, data)`; no package is
 involved. It is plain HTML with a little CSS, inlined in a `<style>` element:
 `site.css` on every page (Helvetica Neue, with tracking), and `404.css` on the
-404 page (an irregular checkerboard, `404` in Commit Mono). The 404 page loads
-`assets/commit-mono-digits.woff`, a subset of Commit Mono with only the digits.
+404 page (an irregular checkerboard, the failure as a JSON object in Commit
+Mono). The 404 page loads `/CommitMono-400-Regular.otf`, the font file of the
+dynamic version in the same document root. An inline script fills in the path
+and the time; without JavaScript they stay `null`.
 
 | File                   | Holds                                                                                         |
 | ---------------------- | --------------------------------------------------------------------------------------------- |
