@@ -1,9 +1,7 @@
 //! The published text: `content/`, shared with the static version.
 //!
-//! It is parsed once per process and leaked, so that the rest of the crate can
-//! use `&'static str`.
-
-use std::sync::LazyLock;
+//! `build.rs` parses the TOML files at build time into the statics below, so
+//! the rest of the crate uses `&'static str` and no binary parses TOML.
 
 /// A labelled URL. An empty `url` has no target yet.
 #[derive(Clone, Copy, Debug)]
@@ -64,8 +62,8 @@ pub struct Mark {
     pub url: &'static str,
 }
 
-/// The parsed definition. Read it through [`profile`].
-static PROFILE: LazyLock<Profile> = LazyLock::new(load);
+// PROFILE and POLYRING, written by build.rs.
+include!(concat!(env!("OUT_DIR"), "/content.rs"));
 
 /// The published definition of this site.
 pub fn profile() -> &'static Profile {
@@ -86,18 +84,13 @@ pub fn absolute(url: &str) -> String {
 
 /// Polyring, the ETH Zurich webring: the hub and this site's two neighbours
 /// (`content/polyring.toml`, refreshed by `just polyring`).
-#[derive(serde::Deserialize)]
 pub struct Polyring {
-    pub hub: String,
-    pub previous: String,
-    pub next: String,
+    pub hub: &'static str,
+    pub previous: &'static str,
+    pub next: &'static str,
 }
 
-const POLYRING_TOML: &str = include_str!("../content/polyring.toml");
-static POLYRING: LazyLock<Polyring> =
-    LazyLock::new(|| toml::from_str(POLYRING_TOML).expect("content/polyring.toml"));
-
-/// The ring links, parsed once.
+/// The ring links.
 pub fn polyring() -> &'static Polyring {
     &POLYRING
 }
@@ -106,9 +99,6 @@ pub fn polyring() -> &'static Polyring {
 /// URL has `?static`. The browser opens it in the same tab; a terminal gets
 /// the absolute URL.
 pub const STATIC_URL: &str = "/?static";
-
-const PROFILE_TOML: &str = include_str!("../content/profile.toml");
-const PROJECTS_TOML: &str = include_str!("../content/projects.toml");
 
 /// A footer document that opens inside the terminal instead of in a browser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,121 +132,6 @@ impl Document {
             Self::Pgp => "/pgp.txt",
             Self::Me => "",
         }
-    }
-}
-
-/// Freeze a parsed string for the lifetime of the process.
-fn frozen(text: String) -> &'static str {
-    Box::leak(text.trim().to_string().into_boxed_str())
-}
-
-/// Freeze a parsed sequence for the lifetime of the process.
-fn frozen_slice<T>(items: Vec<T>) -> &'static [T] {
-    Box::leak(items.into_boxed_slice())
-}
-
-fn frozen_section(section: RawSection, links: &[Link]) -> Section {
-    let (text, marks) = crate::text::emphasis(section.text.trim());
-    let marks = marks.into_iter().filter_map(|(word, occurrence)| {
-        let link = links.iter().find(|link| link.label == word)?;
-        Some(Mark {
-            word: link.label,
-            occurrence,
-            url: link.url,
-        })
-    });
-    Section {
-        title: frozen(section.title),
-        text: frozen(text),
-        links: frozen_slice(marks.collect()),
-    }
-}
-
-fn frozen_links(entries: Vec<RawEntry>) -> &'static [Link] {
-    let freeze = |entry: RawEntry| Link {
-        label: frozen(entry.label),
-        url: frozen(entry.url),
-    };
-    frozen_slice(entries.into_iter().map(freeze).collect())
-}
-
-#[derive(serde::Deserialize)]
-struct RawEntry {
-    label: String,
-    #[serde(default)]
-    url: String,
-}
-
-#[derive(serde::Deserialize)]
-struct RawProfile {
-    name: String,
-    email: String,
-    eyebrow: String,
-    description: String,
-    about: String,
-    #[serde(default)]
-    section: Vec<RawSection>,
-    #[serde(default)]
-    link: Vec<RawEntry>,
-    #[serde(default)]
-    contact: Vec<RawEntry>,
-}
-
-#[derive(serde::Deserialize)]
-struct RawSection {
-    title: String,
-    text: String,
-}
-
-#[derive(serde::Deserialize)]
-struct RawProject {
-    name: String,
-    #[serde(default)]
-    summary: String,
-    #[serde(default)]
-    url: String,
-}
-
-#[derive(serde::Deserialize)]
-struct RawProjects {
-    #[serde(default)]
-    project: Vec<RawProject>,
-}
-
-fn load() -> Profile {
-    let raw: RawProfile = toml::from_str(PROFILE_TOML).expect("content/profile.toml");
-    let projects: RawProjects = toml::from_str(PROJECTS_TOML).expect("content/projects.toml");
-
-    let links = frozen_links(raw.link);
-    let sections = raw
-        .section
-        .into_iter()
-        .map(|section| frozen_section(section, links))
-        .collect();
-    let projects = frozen_slice(
-        projects
-            .project
-            .into_iter()
-            .map(|project| Project {
-                name: frozen(project.name),
-                summary: frozen(project.summary),
-                url: frozen(project.url),
-            })
-            .collect(),
-    );
-
-    let about = frozen(raw.about);
-    Profile {
-        name: frozen(raw.name),
-        email: frozen(raw.email),
-        eyebrow: frozen(raw.eyebrow),
-        description: frozen(raw.description),
-        about,
-        about_terminal: frozen(about.to_lowercase()),
-        sections: frozen_slice(sections),
-        links,
-        contacts: frozen_links(raw.contact),
-        projects,
     }
 }
 
@@ -345,7 +220,7 @@ mod tests {
     #[test]
     fn polyring_links_are_absolute_and_distinct() {
         let ring = polyring();
-        for url in [&ring.hub, &ring.previous, &ring.next] {
+        for url in [ring.hub, ring.previous, ring.next] {
             assert!(url.starts_with("https://"), "{url}");
         }
         assert_ne!(ring.previous, ring.next);

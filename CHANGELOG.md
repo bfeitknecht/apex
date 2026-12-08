@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The browser paints the cells itself on a Canvas 2D. Ratzilla and WebGL are gone. The look is the same.
-- The wasm is 366 KB (159 KB gzip), down from 3.2 MB (1.8 MB gzip). `boot.js` is inlined into the static HTML and downloads the module, the wasm, the font and the CSS at once. The static version stays on screen until the dynamic one is ready. Lighthouse (mobile): 0.98, was 0.42.
+- The wasm is 221 KB (97 KB gzip), down from 3.2 MB (1.8 MB gzip). `build.rs` parses `content/*.toml` at build time, so no binary carries a TOML parser. `boot.js` is inlined into the static HTML and downloads the module, the wasm, the font and the CSS at once. The static version stays on screen until the dynamic one is ready. Lighthouse (mobile): 0.98, was 0.42.
 - A narrow top bar keeps the current entry in full. The others become their first letter, or `...` when even that does not fit.
 - Tab to the logo and Enter three times opens the lichen colony directly. A click on the logo only goes to the top.
 - The `404` shows the failure as a JSON object.
