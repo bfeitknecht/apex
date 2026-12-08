@@ -20,7 +20,7 @@ impl App {
                 Some(Target::Logo)
             }
             View::Portfolio(_) | View::Document(_) if y < ui::HEADER_ROWS => {
-                ui::nav_item_at(self.width, x).map(Target::Nav)
+                ui::nav_item_at(self.width, self.nav_index(), x).map(Target::Nav)
             }
             View::Portfolio(_) => self
                 .page()
