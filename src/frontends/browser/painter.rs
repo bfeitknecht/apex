@@ -19,7 +19,8 @@ pub struct Metrics {
     pub height: f64,
     /// From the top of the cell to the baseline.
     ascent: f64,
-    ratio: f64,
+    /// The device pixel ratio of the measurement.
+    pub ratio: f64,
 }
 
 impl Metrics {
@@ -64,6 +65,12 @@ impl Painter {
         self.metrics
     }
 
+    /// Measure the cell again, for the current device pixel ratio.
+    pub fn measure(&mut self) {
+        self.metrics = measure(&self.context);
+        self.painted = None;
+    }
+
     /// Paint `buffer` over the viewport. Rows from `split` on move up by
     /// `offset` pixels. `blank` paints only the background.
     pub fn paint(
@@ -79,13 +86,17 @@ impl Painter {
             (viewport.0 * ratio).round() as u32,
             (viewport.1 * ratio).round() as u32,
         );
-        if self.canvas.width() != width || self.canvas.height() != height {
+        if self.canvas.width() != width
+            || self.canvas.height() != height
+            || ratio != self.metrics.ratio
+        {
             // A new size clears the canvas and its state.
             self.canvas.set_width(width);
             self.canvas.set_height(height);
             let style = self.canvas.style();
-            let _ = style.set_property("width", &format!("{}px", viewport.0));
-            let _ = style.set_property("height", &format!("{}px", viewport.1));
+            // Exactly one canvas pixel per device pixel, or the browser scales it.
+            let _ = style.set_property("width", &format!("{}px", width as f64 / ratio));
+            let _ = style.set_property("height", &format!("{}px", height as f64 / ratio));
             self.painted = None;
         }
         if self
