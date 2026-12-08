@@ -51,21 +51,18 @@ This behaviour prevents an accidental public service.
 
 ## Navigation
 
-- `j`/`k`, arrow keys, wheel and swipe scroll by one line. `gg`/`G` and
+- `j`/`k`, arrow keys and the wheel scroll by one line. A swipe scrolls by pixels. `gg`/`G` and
   Home/End jump to the top or to the bottom.
 - `h`/`l` and `1`–`3` select about, projects or contact. Tab and `n`/`N` move to
   the next or previous link.
 - Enter opens the focused link. A terminal shows the destination next to the
   link. `?` opens the help, Esc closes it and `q` quits.
-- Hidden visuals: press `^@` three times, or press Tab and Enter three times on
-  the logo. Then use `h`/`l` to choose unicode, lichen, fractal or crash.
+- Hidden colony: press Tab to focus the logo (`^@`), then Enter three times.
 - In lichen, space pauses the run, `-`/`+` set the interval, `0` resets it and
-  scrolling changes the pixelation. In fractal, `h/j/k/l` pan, `+`/`-` zoom and
-  `r` resets the camera. Crash takes the speed keys of lichen (space, `-`/`+`,
-  `0`), and `r` starts the sweep again. The full table is
-  in `docs/architecture.md`.
+  scrolling changes the pixelation. The full table is in
+  `docs/architecture.md`.
 
-## Lichen and the Unicode visual
+## Lichen
 
 The lichen colony is a differential-growth simulation. Terminals draw it with
 half-blocks. The browser draws it with pooled pixels. The browser sizes its
@@ -73,22 +70,5 @@ cells from the viewport, so zooming does not run the simulation again. The
 output is an approximation: single pixels can differ from the original. It does
 not use sixel.
 
-The Unicode visual picks a code point from the bundled font cmaps and shows its
-Unicode 17 name, block, font and position. The cmaps hold 106,701 candidates.
-The build drops control, formatting, whitespace, combining, private-use and
-unassigned characters. 79,761 candidates have outline fonts. GNU Unifont covers
-the rest, so some glyphs look pixelated. The visual does not show every Unicode
-glyph: some assigned characters have no font coverage and others need contextual
-shaping. The font licences are in `assets/`.
-
-To rebuild the catalogue you need `fontTools` and the Unicode 17
-`UnicodeData.txt`:
-
-```sh
-just unicode /path/to/UnicodeData.txt
-```
-
-The command rewrites `assets/{unifont,noto}-cmap.bin`.
-`src/visuals/unicode.rs` embeds both files at compile time. The BabelStoneHan
-TTF (52 MB) is only an input for that command. The browser loads the 7 MB WOFF2
-file.
+The Unicode visual left the crate. Its code and fonts are in
+`.private/unicode` (not in git).

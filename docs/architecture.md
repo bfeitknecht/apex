@@ -37,15 +37,15 @@ src/
 ├── app/               state: mod (views, scroll, tick), input (Command, keys),
 │                      focus (Tab order, Enter), pointer (hover, click), clock
 ├── ui/                rendering, one module per screen: nav, portfolio/ (page
-│                      layout, footer), document, help, menu, unicode, visuals;
+│                      layout, footer), document, help, visuals (lichen);
 │                      theme and text are shared helpers
-├── visuals/           simulations: lichen, unicode, fractal, crash; pacer (speed)
+├── visuals/           the lichen simulation; pacer (speed)
 └── frontends/         native; ssh/ (settings, decoder, session);
-                       browser/ (keyboard, pointer, wheel, touch, events, surfaces/)
+                       browser/ (painter, input, mirror, lichen)
 static/                the static version: Typst sources and the favicon
 browser/               the browser frontend's shell: dynamic.html (Trunk entry),
                        boot.js, dynamic.css, cursor.js
-assets/                fonts, Unicode cmaps, licences
+assets/                Commit Mono and its licence
 sws.toml               server configuration for the document root
 ```
 
@@ -56,8 +56,8 @@ sws.toml               server configuration for the document root
 2. **`ui` is a pure function of `&App`.** It reads state and returns cells and
    hit ranges. It does not change state and it does not call a backend.
 3. **`visuals` does no rendering.** It uses no `ratatui`, no `web-sys` and no
-   DOM. Crash returns palette indices, and `ui` decides how a terminal shows a
-   colour.
+   DOM. Lichen returns grey levels, and `ui` decides how a terminal shows
+   them.
 4. **`content/` is data and it is the only copy.** Rust embeds it with
    `include_str!`. Typst reads the same files with `toml(..)`. No sentence, URL
    or project appears twice.
@@ -80,18 +80,28 @@ document, the static version:
 
 Details of the swap and the document root: section "The static version" below.
 
-## Rendering split in the browser
+## Rendering in the browser
 
-Ratzilla draws with WebGL2, with Canvas 2D as the first fallback and DOM as the
-second. It uses the same cell grid and the same glyphs as the terminal. Two
-overlays sit on top:
+`frontends::browser` renders `ui::draw` into a Ratatui `TestBackend` and
+paints that buffer on a Canvas 2D (`#grid`), one glyph per cell. It paints
+again only when the buffer or the scroll offset changes. The cell is the pixel
+box of a drawn `█` in Commit Mono at 16 px, snapped to device pixels. `Reset`
+is white on black, `REVERSED` swaps the two. In the light scheme CSS inverts
+the canvas. Two layers sit on top:
 
 - `#lichen-pixels` holds the colony as `ImageData`, max-pooled at
   `1 << pixelation`. Zooming therefore does not run the simulation again.
-- `#unicode-glyph` holds the current specimen at up to 15× the cell size.
+- `#selectable-text` mirrors every cell as real text at the same positions.
+  This layer provides selection, copy and find without one DOM node per cell.
 
-`#selectable-text` mirrors every cell as real text at the same positions. This
-layer provides selection, copy and find without one DOM node per cell.
+Touch scrolls the portfolio by pixels. The browser keeps the part of a row in
+`Browser::fraction` and draws the frame one row taller than `app.height`, so
+the next row shows while the body moves under the top bar. After a fling the
+page glides on and then settles on a whole row. Keys, the wheel and clicks
+scroll by whole rows.
+
+`?verbose` in the URL logs the start, the grid, every command, click and
+opened link to the console. Errors and panics always go to the console.
 
 ## SSH rendering
 
@@ -109,7 +119,7 @@ seeds and visual state.
 
 This document describes what the code implements. The interface has one
 portfolio page with an about, a projects and a contact section, then one
-section per destination from `content/profile.toml`, a document viewer, four visuals behind a hidden menu and a
+section per destination from `content/profile.toml`, a document viewer, the lichen colony behind the logo and a
 help box on top (`?`, or the `?!` footer link). The same keys work in the browser, in the native terminal and
 in an SSH session. Pointer input repeats the keyboard.
 
@@ -123,16 +133,13 @@ in an SSH session. Pointer input repeats the keyboard.
                          ▼                          ▼
                      external link             document ──Esc──▶ portfolio
                          │
-   ^@ ^@ ^@  (or Tab + Enter three times on the logo)
+         Tab to the logo, then Enter three times
                          ▼
-                 ┌──────── visual menu ────────┐
-                 │ (unicode) (lichen)          │
-                 │ (fractal) (crash)           │
-                 └──────┬──────────────────────┘
-                        │ Enter
-                        ▼
-             unicode | lichen | fractal | crash ──Esc/h──▶ portfolio
+                      lichen ──Esc / click──▶ portfolio
 ```
+
+A click on the logo only goes to the top. Any other key between the Enter
+presses starts the count again.
 
 When you leave a view, the dynamic version returns to the portfolio section, the scroll
 position and the focused link that opened it (`App::back`,
@@ -140,21 +147,21 @@ position and the focused link that opened it (`App::back`,
 
 ### Keys
 
-| Key                              | Portfolio                           | Visuals                                                           |
-| -------------------------------- | ----------------------------------- | ----------------------------------------------------------------- |
-| `j` `k` / arrows / wheel / swipe | scroll a line                       | –                                                                 |
-| `d` `u` / PgDn, PgUp             | scroll half a page                  | –                                                                 |
-| `gg` / `G`, Home / End           | top / bottom                        | –                                                                 |
-| `h` `l` / `1`–`6`                | previous / next / jump to section   | choose a visual (menu only)                                       |
-| Tab / `n` `N`                    | next / previous link                | –                                                                 |
-| Enter                            | open the focused link               | open the highlighted visual                                       |
-| `-` `+`                          | –                                   | lichen / crash: speed; fractal: zoom                              |
-| `0`                              | –                                   | lichen / crash: default speed; fractal: reset                     |
-| space                            | –                                   | lichen / crash: pause / resume                                    |
-| `r`                              | –                                   | lichen: new seed; fractal: reset camera; crash: restart the sweep |
-| `?`                              | toggle help                         | toggle help                                                       |
-| Esc                              | close help, then close the document | back to the menu, then to the portfolio                           |
-| `q`                              | quit (native / SSH only)            | quit (native / SSH only)                                          |
+| Key                              | Portfolio                           | Lichen                   |
+| -------------------------------- | ----------------------------------- | ------------------------ |
+| `j` `k` / arrows / wheel / swipe | scroll                              | pixelation               |
+| `d` `u` / PgDn, PgUp             | scroll half a page                  | –                        |
+| `gg` / `G`, Home / End           | top / bottom                        | –                        |
+| `h` `l` / `1`–`6`                | previous / next / jump to section   | leave to a section       |
+| Tab / `n` `N`                    | next / previous link                | –                        |
+| Enter                            | open the focused link               | –                        |
+| `-` `+`                          | –                                   | speed                    |
+| `0`                              | –                                   | default speed            |
+| space                            | –                                   | pause / resume           |
+| `r`                              | –                                   | new seed                 |
+| `?`                              | toggle help                         | toggle help              |
+| Esc                              | close help, then close the document | back to the portfolio    |
+| `q`                              | quit (native / SSH only)            | quit (native / SSH only) |
 
 In lichen, scrolling while the simulation runs changes the pixelation, not the
 position. The simulation has a fixed resolution, so zoom is a property of the
@@ -162,11 +169,11 @@ display.
 
 ### Pointer and touch
 
-Hover reports the item under the cursor (nav item, link, menu entry or visual)
+Hover reports the item under the cursor (logo, nav item or link)
 and `click` activates it. Both use `App::hover`, `App::clear_hover` and
 `App::click`, so the browser and a terminal with mouse reporting share one hit
 test, `App::target_at`: `ui::nav_item_at` for the top bar, `PortfolioPage::link_at`
-for the portfolio and `ui::visual_ranges` for the hidden menu.
+for the portfolio.
 
 The browser handles text selection natively. A mirrored text layer sits at the
 same cell positions, so selection, copy and the browser search work. Cell
@@ -181,7 +188,7 @@ the selection is one rect per row, snapped to whole cells.
 - Links come from `content` and carry a `LinkTarget`. The terminal shows the
   destination next to the focused link. The browser opens the link.
 - Reduced motion: `tick` is the only clock. A frontend that does not call it, or
-  calls it with `0`, stops lichen, fractal and crash and changes no state.
+  calls it with `0`, stops lichen and changes no state.
 
 ## The static version (`static/`)
 
@@ -221,7 +228,7 @@ public/
 ├── age.txt, pgp.txt, cv.pdf       emitted by the same build, from content/
 ├── apex.js, apex_bg.wasm          dynamic, browser frontend (Trunk)
 ├── dynamic.css, boot.js, cursor.js  its shell
-└── *.ttf, *.otf, *-LICENSE.txt    its specimen fonts
+└── CommitMono-400-Regular.otf     its font, and the licence
 ```
 
 Two toolchains write into this directory and their output does not overlap.
@@ -323,5 +330,5 @@ Before a release that changes the look or the build, by hand:
   match.
 - Disable JavaScript and reload. The static version must not change, `/cv`
   must work. There must be no redirect.
-- Test touch, keyboard and selection in the dynamic version. Test lichen, Unicode,
-  fractal and crash.
+- Test touch, keyboard and selection in the dynamic version. Test lichen.
+  Open `/?verbose` and check that the console shows no error.

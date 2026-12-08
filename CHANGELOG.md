@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Touch scrolls the page by pixels, glides on and settles on a whole row.
+- `?verbose` in the URL logs the start, the grid, every command, click and opened link to the browser console.
+
+### Changed
+
+- The browser paints the cells itself on a Canvas 2D. Ratzilla and WebGL are gone. The look is the same.
+- The wasm is 366 KB (159 KB gzip), down from 3.2 MB (1.8 MB gzip). The download of the wasm and the font starts at once.
+- A narrow top bar keeps the current entry in full. The others become their first letter, or `...` when even that does not fit.
+- Tab to the logo and Enter three times opens the lichen colony directly. A click on the logo only goes to the top.
+- The `404` shows the failure as a JSON object.
+
+### Removed
+
+- The visual menu, and the fractal, crash and Unicode visuals. The Unicode visual, its 40 fonts and its data left the repository.
+
+### Fixed
+
+- No more "WebGL: context lost", glow panic or broken glyphs in the top bar.
+- A resize no longer ends an SSH session.
+- The native cursor comes back when the pointer leaves the page.
+- No more warning about deprecated init parameters.
+
 ## [0.1.28] - 2026-12-03
 
 ### Changed
