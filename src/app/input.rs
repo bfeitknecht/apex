@@ -90,26 +90,12 @@ impl App {
 
     fn visual_key(&mut self, key: char) {
         match self.view {
-            View::Fractal => match key {
-                '+' | '=' => self.fractal.zoom(1.5),
-                '-' => self.fractal.zoom(1.0 / 1.5),
-                'r' | '0' => self.fractal.reset(),
-                _ => {}
-            },
             View::Lichen => match key {
                 '+' | '=' => self.lichen.pacer.faster(),
                 '-' => self.lichen.pacer.slower(),
                 '0' => self.lichen.pacer.reset_speed(),
                 ' ' => self.lichen.pacer.toggle_pause(),
                 'r' => self.lichen.reset((self.seed)()),
-                _ => {}
-            },
-            View::Crash => match key {
-                '+' | '=' => self.crash.pacer.faster(),
-                '-' => self.crash.pacer.slower(),
-                '0' => self.crash.pacer.reset_speed(),
-                ' ' => self.crash.pacer.toggle_pause(),
-                'r' => self.crash.reset(),
                 _ => {}
             },
             View::Unicode if key == 'r' => {

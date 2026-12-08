@@ -37,7 +37,5 @@ pub fn draw(frame: &mut Frame, app: &App) {
         View::Visuals => menu::draw(frame, app),
         View::Unicode => unicode::draw(frame, app),
         View::Lichen => visuals::draw_lichen(frame, &app.lichen),
-        View::Fractal => visuals::draw_fractal(frame, &app.fractal),
-        View::Crash => visuals::draw_crash(frame, &app.crash),
     }
 }

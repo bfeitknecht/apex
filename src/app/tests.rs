@@ -110,51 +110,6 @@ fn menu_opens_and_cycles_every_visual() {
 }
 
 #[test]
-fn crash_is_a_menu_entry_like_the_others() {
-    let mut app = App::new();
-    app.resize(80, 24);
-    app.select_section(ui::section_count());
-    assert_eq!(app.view, View::Visuals);
-    let (x, y, _) = *ui::visual_ranges(80, 24).last().expect("menu entry");
-    assert!(app.hover(x, y));
-    app.click(x, y);
-    assert_eq!(app.view, View::Crash);
-
-    let blank = app.crash.cell(0, 0);
-    assert!(app.tick(64), "the sweep advances");
-    let painted = (0..80).any(|x| (0..25).any(|y| app.crash.cell(x, y) != blank));
-    assert!(painted, "the sweep writes into video memory");
-
-    app.key('-');
-    assert_eq!(app.crash.pacer.period_ms(), 32);
-    app.key('+');
-    app.key('+');
-    assert_eq!(app.crash.pacer.period_ms(), 8);
-    for _ in 0..8 {
-        app.key('+');
-    }
-    assert_eq!(app.crash.pacer.period_ms(), 1);
-    for _ in 0..12 {
-        app.key('-');
-    }
-    assert_eq!(app.crash.pacer.period_ms(), 256);
-    assert!(app.tick(256), "the slowest speed still advances");
-    app.key('0');
-    assert_eq!(app.crash.pacer.period_ms(), 16);
-    app.key(' ');
-    assert!(!app.tick(100), "a paused sweep does not advance");
-    app.key(' ');
-    assert!(app.tick(16));
-
-    app.key('+');
-    app.key('r');
-    assert_eq!(app.crash.cell(0, 0), blank, "reset starts over");
-    assert_eq!(app.crash.pacer.period_ms(), 8, "reset keeps the speed");
-    app.back();
-    assert_eq!(app.view, View::Visuals);
-}
-
-#[test]
 fn every_visual_is_reachable_from_the_menu() {
     for (index, visual) in crate::visuals::VISUALS.iter().enumerate() {
         let mut app = App::new();
@@ -169,7 +124,7 @@ fn every_visual_is_reachable_from_the_menu() {
 }
 
 #[test]
-fn logo_keyboard_gesture_and_fractal_controls() {
+fn logo_keyboard_gesture_opens_the_menu() {
     let mut app = App::new();
     app.focus_link(false);
     assert_eq!(app.focus, Some(Focus::Logo));
@@ -177,23 +132,8 @@ fn logo_keyboard_gesture_and_fractal_controls() {
         app.activate();
     }
     assert_eq!(app.view, View::Visuals);
-    app.menu = 2;
-    app.activate();
-    assert_eq!(app.view, View::Fractal);
-    let (x, y, scale) = (app.fractal.x(), app.fractal.y(), app.fractal.scale());
-    app.key('l');
-    app.key('j');
-    app.key('+');
-    assert!(app.fractal.x() > x && app.fractal.y() > y && app.fractal.scale() < scale);
-    app.key('r');
-    assert_eq!(
-        (app.fractal.x(), app.fractal.y(), app.fractal.scale()),
-        (x, y, scale)
-    );
-    assert!(app.tick(100));
-    assert!(app.fractal.scale() < scale && app.fractal.phase() > 0.0);
     app.back();
-    assert_eq!(app.view, View::Visuals);
+    assert_eq!(app.view, View::Portfolio(0));
     assert!(!app.tick(100));
 }
 
