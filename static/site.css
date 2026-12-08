@@ -10,3 +10,9 @@ body {
 pre {
   letter-spacing: 0;
 }
+
+.projects a {
+  font-size: 2.5em;
+  font-weight: bold;
+  white-space: nowrap;
+}
