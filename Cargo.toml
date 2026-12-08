@@ -14,7 +14,7 @@ toml = "1.0"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 crossterm = "0.29"
 ratatui = { version = "0.30.1", features = ["crossterm"] }
-russh = { version = "0.65", default-features = false, features = [
+russh = { version = "0.66", default-features = false, features = [
   "ring",
 ], optional = true }
 tokio = { version = "1", features = [
