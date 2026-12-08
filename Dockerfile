@@ -21,7 +21,7 @@ RUN set -eu \
  && rustup target add wasm32-unknown-unknown
 
 WORKDIR /work
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 COPY content ./content
 COPY assets ./assets
@@ -46,7 +46,7 @@ FROM rust:1-alpine AS ssh
 RUN apk add --no-cache build-base
 
 WORKDIR /work
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 COPY content ./content
 RUN cargo build --release --features ssh --bin ssh

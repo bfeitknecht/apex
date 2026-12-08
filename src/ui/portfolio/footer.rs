@@ -65,11 +65,11 @@ fn build(tier: &Tier) -> Footer {
     line.link(tier.pgp, LinkTarget::Document(Document::Pgp));
     line.end_segment();
     let (previous, hub, next, gap) = tier.ring;
-    line.link(previous, LinkTarget::Url(&ring.previous));
+    line.link(previous, LinkTarget::Url(ring.previous));
     line.text(gap);
-    line.link(hub, LinkTarget::Url(&ring.hub));
+    line.link(hub, LinkTarget::Url(ring.hub));
     line.text(gap);
-    line.link(next, LinkTarget::Url(&ring.next));
+    line.link(next, LinkTarget::Url(ring.next));
     line.end_segment();
     line.text(before);
     line.link(me, LinkTarget::Document(Document::Me));

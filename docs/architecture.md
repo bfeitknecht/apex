@@ -33,7 +33,7 @@ src/
 ├── main.rs            apex        native frontend (and the browser's wasm entry point)
 ├── bin/ssh.rs         ssh         SSH server entry point (feature `ssh`)
 ├── lib.rs             module map
-├── content.rs         reads content/ and freezes it to &'static
+├── content.rs         the content types; build.rs fills them from content/
 ├── app/               state: mod (views, scroll, tick), input (Command, keys),
 │                      focus (Tab order, Enter), pointer (hover, click), clock
 ├── ui/                rendering, one module per screen: nav, portfolio/ (page
@@ -58,8 +58,8 @@ sws.toml               server configuration for the document root
 3. **`visuals` does no rendering.** It uses no `ratatui`, no `web-sys` and no
    DOM. Lichen returns grey levels, and `ui` decides how a terminal shows
    them.
-4. **`content/` is data and it is the only copy.** Rust embeds it with
-   `include_str!`. Typst reads the same files with `toml(..)`. No sentence, URL
+4. **`content/` is data and it is the only copy.** `build.rs` parses the TOML at build time
+   into Rust statics, so no binary parses TOML. Typst reads the same files with `toml(..)`. No sentence, URL
    or project appears twice.
 5. **One clock for all frontends.** `App::tick(elapsed_ms) -> bool` advances the
    animation of the current view and reports whether a new frame is due. Native,
@@ -252,7 +252,7 @@ files (`static/index.typ`, `static/404.typ`).
 
 | File                         | Dynamic (Rust)                    | Static (Typst)                             |
 | ---------------------------- | --------------------------------- | ------------------------------------------ |
-| `content/projects.toml`      | `include_str!` + `toml`           | `name` and `url`: the projects section     |
+| `content/projects.toml`      | `build.rs`: name, summary, url    | `name` and `url`: the projects section     |
 | `content/profile.toml`       | all of it: words, links, contacts | only `link` and `contact`                  |
 | `content/polyring.toml`      | `<< o >>` in the footer           | links in the footer                        |
 | `content/age.txt`, `pgp.txt` | embedded                          | shown in `<pre>`, emitted with `#asset(…)` |
