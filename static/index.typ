@@ -8,13 +8,20 @@
 
 #html.header({
   html.h1("basil feitknecht")
-  html.p(lorem(30))
+  html.p(profile.description.trim().replace("\n", " "))
+  html.p(profile.about.trim().replace("\n", " "))
 })
 
 #html.main({
-  html.section({
+  // The names are big, the descriptions run on between them.
+  html.section(class: "projects", {
     html.h2("projects")
-    html.p(projects.map(project => link(project.url, project.name)).join(", "))
+    html.p(
+      projects
+        .map(project => (link(project.url, project.name), project.description))
+        .flatten()
+        .join(" "),
+    )
   })
 
   html.section({
