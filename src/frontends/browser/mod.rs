@@ -290,6 +290,13 @@ fn run(document: &Document) -> Result<(), String> {
         if let Ok(mut browser) = state.try_borrow_mut() {
             let browser = &mut *browser;
             let viewport = viewport();
+            // Zoom and another display change the ratio: measure the cell again,
+            // or the cells fall between device pixels and blur.
+            if painter.metrics().ratio != painter::ratio() {
+                painter.measure();
+                browser.metrics = painter.metrics();
+                log!("cell {:?}", browser.metrics);
+            }
             let (columns, rows) = browser.metrics.grid(viewport);
             if (columns, rows) != grid {
                 log!("grid {columns}x{rows} for {viewport:?}");
@@ -317,7 +324,9 @@ fn run(document: &Document) -> Result<(), String> {
             mirror.set_visible(!colony);
 
             // One row more than the app has: it shows below while the page moves.
-            let height = rows + u16::from(browser.smooth());
+            // At rest the strip below the last row stays empty.
+            let moving = browser.smooth() && browser.fraction > 0.0;
+            let height = rows + u16::from(moving);
             terminal.backend_mut().resize(columns, height);
             match terminal.draw(|frame| ui::draw(frame, &browser.app)) {
                 Ok(_) => {
