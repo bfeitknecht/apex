@@ -86,55 +86,50 @@ fn external_navigation_is_clickable_and_keyboard_focusable() {
 }
 
 #[test]
-fn menu_opens_and_cycles_every_visual() {
+fn enter_three_times_on_the_logo_opens_the_colony() {
     let mut app = App::new();
     app.resize(80, 24);
-    for _ in 0..3 {
-        app.click(2, 1);
-    }
-    assert_eq!(app.view, View::Visuals);
-    let (x, y, _) = ui::visual_ranges(80, 24)[1];
-    assert!(app.hover(x, y));
-    app.click(x, y);
-    assert_eq!(app.view, View::Lichen);
-    app.back();
-    assert_eq!(app.view, View::Visuals);
-    app.menu = 0;
-    app.activate();
-    assert_eq!(app.view, View::Unicode);
-    app.navigate(1);
-    app.back();
-    assert_eq!(app.view, View::Visuals);
-    app.back();
-    assert_eq!(app.view, View::Portfolio(0));
-}
-
-#[test]
-fn every_visual_is_reachable_from_the_menu() {
-    for (index, visual) in crate::visuals::VISUALS.iter().enumerate() {
-        let mut app = App::new();
-        app.resize(80, 24);
-        app.select_section(ui::section_count());
-        app.menu = index;
-        app.activate();
-        assert!(app.view.is_visual(), "{visual:?} did not open");
-        app.back();
-        assert_eq!(app.view, View::Visuals);
-    }
-}
-
-#[test]
-fn logo_keyboard_gesture_opens_the_menu() {
-    let mut app = App::new();
+    app.key('G');
     app.focus_link(false);
     assert_eq!(app.focus, Some(Focus::Logo));
-    for _ in 0..3 {
-        app.activate();
-    }
-    assert_eq!(app.view, View::Visuals);
+    app.activate();
+    assert_eq!(app.scroll_offset, 0, "the first press goes to the top");
+    app.activate();
+    assert_eq!(app.view, View::Portfolio(0));
+    app.activate();
+    assert_eq!(app.view, View::Lichen);
+    assert!(app.tick(100));
     app.back();
     assert_eq!(app.view, View::Portfolio(0));
-    assert!(!app.tick(100));
+    assert!(!app.tick(100), "a hidden colony does not advance");
+}
+
+#[test]
+fn another_key_between_the_presses_starts_over() {
+    let mut app = App::new();
+    app.resize(80, 24);
+    app.focus_link(false);
+    app.activate();
+    app.activate();
+    app.apply(Command::LineDown);
+    app.focus_link(false);
+    app.activate();
+    assert!(matches!(app.view, View::Portfolio(_)));
+}
+
+#[test]
+fn clicks_on_the_logo_only_go_to_the_top() {
+    let mut app = App::new();
+    app.resize(80, 24);
+    for _ in 0..5 {
+        app.key('G');
+        app.click(2, 1);
+        assert_eq!(app.scroll_offset, 0);
+    }
+    assert_eq!(app.view, View::Portfolio(0));
+    app.view = View::Lichen;
+    app.click(10, 10);
+    assert_eq!(app.view, View::Portfolio(0), "a click leaves the colony");
 }
 
 #[test]
@@ -181,10 +176,7 @@ fn footer_documents_open_inside_the_terminal_and_return() {
 #[test]
 fn lichen_controls_work_inside_a_session() {
     let mut app = App::new();
-    app.view = View::Visuals;
-    app.menu = 1;
-    app.activate();
-    assert_eq!(app.view, View::Lichen);
+    app.view = View::Lichen;
     for _ in 0..20 {
         app.navigate(1);
     }
@@ -211,23 +203,7 @@ fn lichen_controls_work_inside_a_session() {
     app.key('0');
     assert_eq!(app.lichen.pacer.period_ms(), 66);
     app.back();
-    assert_eq!(app.view, View::Visuals);
-}
-
-#[test]
-fn unicode_navigates_only_once_opened() {
-    let mut app = App::new();
-    app.resize(80, 24);
-    app.view = View::Unicode;
-    app.navigate(3);
-    assert!(app.unicode.is_none(), "the catalogue is built on demand");
-    app.view = View::Visuals;
-    app.menu = 0;
-    app.activate();
-    assert_eq!(app.view, View::Unicode);
-    assert!(app.unicode.is_some());
-    app.key('r');
-    app.navigate(-2);
+    assert_eq!(app.view, View::Portfolio(0));
 }
 
 #[test]

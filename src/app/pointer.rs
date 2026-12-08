@@ -11,17 +11,11 @@ pub enum Target {
     Nav(NavItem),
     /// Index into `PortfolioPage::links`.
     Link(usize),
-    /// Index into `VISUALS`.
-    MenuEntry(usize),
 }
 
 impl App {
     fn target_at(&self, x: usize, y: usize) -> Option<Target> {
         match self.view {
-            View::Visuals => ui::visual_ranges(self.width, self.height)
-                .iter()
-                .position(|&(start, row, len)| y == row && (start..start + len).contains(&x))
-                .map(Target::MenuEntry),
             View::Portfolio(_) if y == ui::LOGO_ROW && ui::LOGO_COLUMNS.contains(&x) => {
                 Some(Target::Logo)
             }
@@ -38,10 +32,9 @@ impl App {
 
     /// Update the hover state. Returns `true` over something clickable.
     pub fn hover(&mut self, x: usize, y: usize) -> bool {
-        let active = !self.help && matches!(self.view, View::Portfolio(_) | View::Visuals);
-        let target = self.target_at(x, y).filter(|_| active);
-        self.hovered = target;
-        target.is_some()
+        let active = !self.help && matches!(self.view, View::Portfolio(_));
+        self.hovered = self.target_at(x, y).filter(|_| active);
+        self.hovered.is_some()
     }
 
     pub fn clear_hover(&mut self) {
@@ -57,33 +50,22 @@ impl App {
 
     /// Handle a pointer press. Returns a URL when the target is external.
     pub fn click(&mut self, x: usize, y: usize) -> Option<&'static str> {
-        let target = self.target_at(x, y);
-        if target != Some(Target::Logo) {
-            self.logo.reset();
-        }
-        if self.help {
-            self.help = false;
-            return None;
-        }
-        if self.view.is_visual() {
+        self.logo_presses = 0;
+        if self.help || self.view == View::Lichen {
             self.back();
             return None;
         }
-        match target? {
+        // A click does not leave the keyboard focus behind: the link would
+        // stay lit while the pointer lights another one.
+        match self.target_at(x, y)? {
             Target::Logo => {
-                self.activate_logo();
+                self.select_section(0);
                 None
-            }
-            Target::MenuEntry(index) => {
-                self.menu = index;
-                self.activate()
             }
             Target::Nav(NavItem::Section(index)) => {
                 self.select_section(index);
                 None
             }
-            // A click does not leave the keyboard focus behind: the link
-            // would stay lit while the pointer lights another one.
             Target::Nav(NavItem::Destination(slot)) => {
                 self.focus = None;
                 destination_url(slot)

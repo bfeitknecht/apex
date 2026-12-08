@@ -16,11 +16,10 @@ use std::rc::Rc;
 use ratzilla::ratatui::{backend::Backend, Terminal};
 use ratzilla::{CanvasBackend, CellSized, DomBackend, WebEventHandler, WebGl2Backend, WebRenderer};
 
-use crate::app::{App, FontStatus};
-use crate::visuals::Unicode;
+use crate::app::App;
 use crate::{ui, View};
 
-use surfaces::{FontCache, GlyphSurface, LichenSurface, TextMirror, Viewport};
+use surfaces::{LichenSurface, TextMirror, Viewport};
 
 /// The application state shared with the event listeners.
 type Shared = Rc<RefCell<App>>;
@@ -101,10 +100,7 @@ where
     pointer::focus_canvas(&document);
 
     let colony_surface = LichenSurface::new(&document);
-    let mut glyph_surface = GlyphSurface::new(&document);
     let mut mirror = TextMirror::new(&document);
-    let fonts = FontCache::default();
-    let mut held_glyph: Option<char> = None;
     let mut last_frame = 0.0;
 
     terminal.draw_web(move |frame| {
@@ -131,28 +127,10 @@ where
         }
         app.tick(elapsed);
 
-        // Without a specimen, the Unicode view falls back to the hidden menu for
-        // one frame. The code restores the real view before the frame ends, so the
-        // state does not stay behind.
-        let real_view = app.view;
-        let font_status = fonts.status(&app);
-        let status = settle_specimen(&mut app, font_status, &mut held_glyph);
-        app.unicode_font_status = status;
-
         ui::draw(frame, &app);
 
         mirror.set_visible(app.view != View::Lichen || app.help);
         mirror.sync(frame, viewport);
-
-        glyph_surface.set_visible(app.view == View::Unicode && !app.help);
-        if let Some(unicode) = app.unicode.as_ref() {
-            glyph_surface.paint(unicode, status, area, viewport);
-        }
-        if let Some(unicode) = app.unicode.as_mut() {
-            unicode.pin_glyph(None);
-        }
-
-        app.view = real_view;
 
         colony_surface.set_visible(app.view == View::Lichen && !app.help);
         if app.view == View::Lichen {
@@ -160,33 +138,4 @@ where
         }
     });
     Ok(())
-}
-
-/// Keep the last loaded specimen on screen while its replacement's font loads.
-///
-/// If there is no previous specimen, the browser shows the hidden menu for that
-/// frame and not an empty canvas.
-fn settle_specimen(app: &mut App, status: FontStatus, held: &mut Option<char>) -> FontStatus {
-    if app.view != View::Unicode || app.help {
-        return status;
-    }
-    match status {
-        FontStatus::Ready => {
-            *held = app.unicode.as_ref().map(Unicode::glyph);
-            FontStatus::Ready
-        }
-        FontStatus::Loading => match *held {
-            Some(glyph) => {
-                if let Some(unicode) = app.unicode.as_mut() {
-                    unicode.pin_glyph(Some(glyph));
-                }
-                FontStatus::Ready
-            }
-            None => {
-                app.view = View::Visuals;
-                FontStatus::Loading
-            }
-        },
-        other => other,
-    }
 }

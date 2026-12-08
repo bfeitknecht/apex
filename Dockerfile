@@ -48,7 +48,6 @@ WORKDIR /work
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY content ./content
-COPY assets/unifont-cmap.bin assets/noto-cmap.bin ./assets/
 RUN cargo build --release --features ssh --bin ssh
 
 # ---------- runtime ----------

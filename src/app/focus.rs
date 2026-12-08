@@ -3,7 +3,6 @@
 use super::{App, View};
 use crate::content;
 use crate::ui::{self, PortfolioPage};
-use crate::visuals::VISUALS;
 
 /// The item that Enter activates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,29 +45,19 @@ impl Focus {
 }
 
 impl App {
-    /// Move the focus, or the highlighted entry of the hidden menu.
+    /// Move the focus along the Tab ring.
     pub fn focus_link(&mut self, reverse: bool) {
         self.clear_hover();
-        if self.help {
+        if self.help || !matches!(self.view, View::Portfolio(_)) {
             return;
         }
-        match self.view {
-            View::Visuals => {
-                let count = VISUALS.len();
-                let step = if reverse { count - 1 } else { 1 };
-                self.menu = (self.menu + step) % count;
-            }
-            View::Portfolio(_) => {
-                let page = self.page();
-                let destinations = content::profile().links.len();
-                let next = Focus::step(self.focus, reverse, destinations, page.links.len());
-                if let Focus::Link(index) = next {
-                    self.reveal(&page, page.links[index].row);
-                }
-                self.focus = Some(next);
-            }
-            _ => {}
+        let page = self.page();
+        let destinations = content::profile().links.len();
+        let next = Focus::step(self.focus, reverse, destinations, page.links.len());
+        if let Focus::Link(index) = next {
+            self.reveal(&page, page.links[index].row);
         }
+        self.focus = Some(next);
     }
 
     /// Scroll as little as possible to show `row`.
@@ -85,15 +74,14 @@ impl App {
         self.set_scroll(requested);
     }
 
-    /// Enter: open a visual or a document, or return the URL to open.
+    /// Enter: open the focused link, or return the URL to open.
     pub fn activate(&mut self) -> Option<&'static str> {
-        if !self.help && self.view == View::Visuals {
-            self.open(VISUALS[self.menu.min(VISUALS.len() - 1)]);
+        if self.help || !matches!(self.view, View::Portfolio(_)) {
             return None;
         }
         match self.focus? {
             Focus::Logo => {
-                self.activate_logo();
+                self.press_logo();
                 None
             }
             Focus::Destination(slot) => destination_url(slot),
@@ -101,10 +89,13 @@ impl App {
         }
     }
 
-    /// The logo goes to the top, and to the hidden menu on the third tap.
-    pub(super) fn activate_logo(&mut self) {
-        if self.logo.tap(super::clock::now_ms()) {
-            self.select_section(ui::section_count());
+    /// Enter on the logo goes to the top. The third press in a row opens the colony.
+    fn press_logo(&mut self) {
+        self.logo_presses += 1;
+        if self.logo_presses >= 3 {
+            self.logo_presses = 0;
+            self.focus = None;
+            self.view = View::Lichen;
         } else {
             self.select_section(0);
             self.focus = Some(Focus::Logo);
