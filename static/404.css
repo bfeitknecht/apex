@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Commit Mono";
-  src: url("/assets/commit-mono-digits.woff") format("woff");
+  src: url("/CommitMono-400-Regular.otf") format("opentype");
 }
 
 html {
@@ -41,17 +41,21 @@ body {
 }
 
 main {
+  box-sizing: border-box;
   display: grid;
   place-content: center;
+  padding: calc(var(--half) * 0.1);
 }
 
-h1 {
+/* The longest fixed line has 38 characters of 0.6 em. This size fits it in the cell. */
+pre {
   margin: 0;
   font-family: "Commit Mono", monospace;
-  font-size: calc(var(--half) * 0.45);
-  font-weight: bold;
-  letter-spacing: 0;
-  line-height: 1;
+  font-size: calc(var(--half) * 0.075);
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 a {

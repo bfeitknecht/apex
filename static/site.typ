@@ -64,10 +64,6 @@
 #asset("age.txt", read("../content/age.txt", encoding: none))
 #asset("pgp.txt", read("../content/pgp.txt", encoding: none))
 #asset("cv.pdf", read("../content/cv.pdf", encoding: none))
-#asset(
-  "assets/commit-mono-digits.woff",
-  read("assets/commit-mono-digits.woff", encoding: none),
-)
 #asset("assets/favicon.svg", read("assets/favicon.svg", encoding: none))
 #asset("assets/mark.svg", read("assets/mark.svg", encoding: none))
 // Safari and iOS request these from the root without a <link>.

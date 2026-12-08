@@ -89,7 +89,6 @@ jobs:
           test -f public/age.txt
           test -f public/pgp.txt
           test -f public/cv.pdf
-          test -f public/assets/commit-mono-digits.woff
           grep -q 'src="/boot.js"' public/index.html
           if grep -q -e 'rel="stylesheet"' -e 'id="dynamic-shell"' public/index.html public/404.html; then
             exit 1
