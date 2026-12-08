@@ -52,7 +52,6 @@ jobs:
           trunk build --release
           test -f dist/apex.js
           test -f dist/apex_bg.wasm
-          test -f dist/boot.js
           test -f dist/dynamic.css
           test -f dist/cursor.js
           test -f dist/CommitMono-400-Regular.otf
@@ -89,11 +88,10 @@ jobs:
           test -f public/age.txt
           test -f public/pgp.txt
           test -f public/cv.pdf
-          grep -q 'src="/boot.js"' public/index.html
+          grep -q 'shell.id = "dynamic-shell"' public/index.html
           if grep -q -e 'rel="stylesheet"' -e 'id="dynamic-shell"' public/index.html public/404.html; then
             exit 1
           fi
-          grep -q 'shell.id = "dynamic-shell"' browser/boot.js
           grep -q '<a href="/">dynamic version</a>' public/index.html
           grep -q '>cv</a>' public/index.html
           grep -q '>blog</a>' public/index.html

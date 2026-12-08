@@ -70,13 +70,13 @@ sws.toml               server configuration for the document root
 The site has no second path and no second host. `https://0xbf.ch/` returns one
 document, the static version:
 
-| Visitor               | What happens                                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WebAssembly available | `browser/boot.js` removes the static markup, shows the elements of the dynamic version, loads `dynamic.css` and `cursor.js` and imports `/apex.js` |
-| `/?static`            | `boot.js` returns at once: the static version stays                                                                                                |
-| no WebAssembly        | nothing runs and the static version stays as Typst built it                                                                                        |
-| scripting off         | the same result, because the script is the only thing that could change it                                                                         |
-| terminal              | `ssh -p 2222 0xbf.ch` shows the dynamic version through russh (any username, no prompt)                                                            |
+| Visitor               | What happens                                                                                                                                                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WebAssembly available | `browser/boot.js` (inlined at the end of the static HTML) downloads `/apex.js`, the wasm, the font and `dynamic.css` at once. When all are ready, it replaces the static markup with the dynamic version. Until then the static version stays |
+| `/?static`            | `boot.js` returns at once: the static version stays                                                                                                                                                                                           |
+| no WebAssembly        | nothing runs and the static version stays as Typst built it                                                                                                                                                                                   |
+| scripting off         | the same result, because the script is the only thing that could change it                                                                                                                                                                    |
+| terminal              | `ssh -p 2222 0xbf.ch` shows the dynamic version through russh (any username, no prompt)                                                                                                                                                       |
 
 Details of the swap and the document root: section "The static version" below.
 
@@ -86,8 +86,9 @@ Details of the swap and the document root: section "The static version" below.
 paints that buffer on a Canvas 2D (`#grid`), one glyph per cell. It paints
 again only when the buffer or the scroll offset changes. The cell is the pixel
 box of a drawn `█` in Commit Mono at 16 px, snapped to device pixels. `Reset`
-is white on black, `REVERSED` swaps the two. In the light scheme CSS inverts
-the canvas. Two layers sit on top:
+is white on black, `REVERSED` swaps the two. In the light scheme the painter
+inverts every colour: WebKit can draw a canvas with a CSS filter at a lower
+resolution. `touch-action: none` stops pinch zoom, which would blur the canvas. Two layers sit on top:
 
 - `#lichen-pixels` holds the colony as `ImageData`, max-pooled at
   `1 << pixelation`. Zooming therefore does not run the simulation again.
@@ -222,12 +223,12 @@ The container serves one tree with one URL space:
 
 ```text
 public/
-├── index.html                     static (and boot.js, which may swap in dynamic)
+├── index.html                     static, with boot.js inlined (it may swap in dynamic)
 ├── 404.html, sitemap.xml, robots.txt, llms.txt
 ├── assets/favicon.svg, favicon.ico, apple-touch-icon.png
 ├── age.txt, pgp.txt, cv.pdf       emitted by the same build, from content/
 ├── apex.js, apex_bg.wasm          dynamic, browser frontend (Trunk)
-├── dynamic.css, boot.js, cursor.js  its shell
+├── dynamic.css, cursor.js         its shell
 └── CommitMono-400-Regular.otf     its font, and the licence
 ```
 
@@ -316,7 +317,7 @@ the dynamic version runs at `/`, and a content page does not start it.
 Before a release that changes the look or the build, by hand:
 
 - Run `just build` and open `public/index.html`. The file must contain the
-  static version (with `boot.js` and without `<link data-trunk>`),
+  static version (with the inlined `boot.js` and without `<link data-trunk>`),
   not the Trunk stub. Both builds write into one root and the entry document of
   Trunk also has the name `index.html`.
 - Run `just serve` and open `http://localhost:8080/`. The static version loads
@@ -326,7 +327,7 @@ Before a release that changes the look or the build, by hand:
   console) and reload: the static version must stay.
 - Run `just static` alone. `public/index.html`,
   `404.html`, `sitemap.xml`, `robots.txt`, `llms.txt`, `age.txt`, `pgp.txt`
-  and `cv.pdf` must exist, and `grep boot.js public/index.html` must
+  and `cv.pdf` must exist, and `grep dynamic-shell public/index.html` must
   match.
 - Disable JavaScript and reload. The static version must not change, `/cv`
   must work. There must be no redirect.

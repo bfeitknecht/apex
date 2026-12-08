@@ -22,9 +22,13 @@
     if path != none { html.link(rel: "canonical", href: origin + path) }
     html.link(rel: "icon", href: "/assets/favicon.svg", type: "image/svg+xml")
     html.style(("site.css", ..css).map(read).join())
-    if boot { html.script(src: "/boot.js", defer: true) }
   })
-  html.body(body)
+  html.body({
+    body
+    // Inline, after the content: the static version paints first, and the
+    // dynamic version starts without one more request.
+    if boot { html.script(read("../browser/boot.js")) }
+  })
 })
 
 #let profile = toml("../content/profile.toml")

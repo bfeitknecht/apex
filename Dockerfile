@@ -35,6 +35,7 @@ FROM --platform=$BUILDPLATFORM ghcr.io/typst/typst:0.15.1 AS static
 WORKDIR /work
 COPY content ./content
 COPY static ./static
+COPY browser/boot.js ./browser/boot.js
 
 RUN typst compile --features html,bundle --format bundle --root . static/site.typ /public
 
