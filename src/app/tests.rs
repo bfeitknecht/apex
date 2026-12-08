@@ -33,7 +33,7 @@ fn line_keys_and_hover_hit_testing() {
     assert_eq!(app.scroll_offset, 1);
     app.key('k');
     assert_eq!(app.scroll_offset, 0);
-    let nav_x = ui::nav_entries(80)[1].start;
+    let nav_x = ui::nav_entries(80, 0)[1].start;
     assert!(app.hover(nav_x, 1));
     assert_eq!(app.hovered, Some(Target::Nav(ui::NavItem::Section(1))));
     app.click(nav_x, 1);
@@ -59,7 +59,7 @@ fn line_keys_and_hover_hit_testing() {
 fn mouse_navigation_and_links() {
     let mut app = App::new();
     app.resize(80, 24);
-    let x = ui::nav_entries(80)[2].start;
+    let x = ui::nav_entries(80, 0)[2].start;
     app.click(x, 1);
     assert_eq!(app.nav_index(), 2);
     app.focus_link(false);
@@ -71,7 +71,7 @@ fn external_navigation_is_clickable_and_keyboard_focusable() {
     let mut app = App::new();
     app.resize(100, 24);
     for (index, link) in content::profile().links.iter().enumerate() {
-        let x = ui::nav_entries(100)[index + 3].start;
+        let x = ui::nav_entries(100, 0)[index + 3].start;
         assert_eq!(app.click(x, 1), Some(link.url));
         assert_eq!(app.focus, None, "a click leaves no lit link behind");
     }
