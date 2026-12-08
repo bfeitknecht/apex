@@ -13,7 +13,7 @@ mod pointer;
 mod tests;
 
 use crate::ui;
-use crate::visuals::{Crash, Fractal, Lichen, Unicode, Visual, VISUALS};
+use crate::visuals::{Lichen, Unicode, Visual, VISUALS};
 use clock::TapCounter;
 
 pub use crate::content::Document;
@@ -30,8 +30,6 @@ pub enum View {
     Visuals,
     Unicode,
     Lichen,
-    Fractal,
-    Crash,
     /// A footer document, read inside the terminal.
     Document(Document),
 }
@@ -39,10 +37,7 @@ pub enum View {
 impl View {
     /// Whether this view draws a [`crate::visuals`] visual.
     pub fn is_visual(self) -> bool {
-        matches!(
-            self,
-            Self::Unicode | Self::Lichen | Self::Fractal | Self::Crash
-        )
+        matches!(self, Self::Unicode | Self::Lichen)
     }
 }
 
@@ -76,8 +71,6 @@ pub struct App {
     pending_g: bool,
 
     pub lichen: Lichen,
-    pub fractal: Fractal,
-    pub crash: Crash,
     /// Built on first use: parsing the catalogue takes a few milliseconds.
     pub unicode: Option<Unicode>,
     #[cfg(target_arch = "wasm32")]
@@ -112,8 +105,6 @@ impl App {
             logo: TapCounter::default(),
             pending_g: false,
             lichen: Lichen::new(seed()),
-            fractal: Fractal::new(),
-            crash: Crash::new(),
             unicode: None,
             #[cfg(target_arch = "wasm32")]
             unicode_font_status: FontStatus::NotRequested,
@@ -140,15 +131,7 @@ impl App {
         if self.view != View::Lichen {
             self.lichen.pacer.reset_clock();
         }
-        if self.view != View::Fractal || self.help {
-            self.fractal.reset_clock();
-        }
-        match self.view {
-            View::Lichen => self.lichen.advance(elapsed_ms),
-            View::Fractal if !self.help => self.fractal.advance(elapsed_ms),
-            View::Crash if !self.help => self.crash.advance(elapsed_ms),
-            _ => false,
-        }
+        self.view == View::Lichen && self.lichen.advance(elapsed_ms)
     }
 
     fn page(&self) -> ui::PortfolioPage {
@@ -192,11 +175,10 @@ impl App {
         self.menu = 0;
     }
 
-    /// Left and right: the previous or next section, menu entry or pan.
+    /// Left and right: the previous or next section or menu entry.
     pub fn change_section(&mut self, delta: i32) {
         self.clear_hover();
         match self.view {
-            View::Fractal => self.fractal.pan(delta as f64, 0.0),
             View::Visuals => self.move_menu(delta),
             _ => self.select_section(shift(self.nav_index(), delta, ui::section_count() - 1)),
         }
@@ -219,13 +201,11 @@ impl App {
             }
             View::Visuals => self.move_menu(delta),
             View::Lichen => self.lichen.pixelate(delta),
-            View::Fractal => self.fractal.pan(0.0, delta as f64),
             View::Unicode => {
                 if let Some(unicode) = self.unicode.as_mut() {
                     unicode.walk(delta);
                 }
             }
-            View::Crash => {}
         }
     }
 
@@ -244,8 +224,6 @@ impl App {
                 View::Unicode
             }
             Visual::Lichen => View::Lichen,
-            Visual::Fractal => View::Fractal,
-            Visual::Crash => View::Crash,
         };
     }
 
