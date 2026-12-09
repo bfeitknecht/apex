@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-09
+
 ### Added
 
 - Touch scrolls the page by pixels, glides on and settles on a whole row.
@@ -19,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A narrow top bar keeps the current entry in full. The others become their first letter, or `...` when even that does not fit.
 - Tab to the logo and Enter three times opens the lichen colony directly. A click on the logo only goes to the top.
 - The `404` shows the failure as a JSON object.
+- The static version: the project names run on as one text, with big names. Every section has an intro line. All headings are `h1`, as big as the project names. No letter spacing.
 
 ### Removed
 
