@@ -4,15 +4,20 @@
 
 body {
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  letter-spacing: 0.02em;
 }
 
-pre {
-  letter-spacing: 0;
-}
-
+/* The headings are as big as the project names. */
+h1,
 .projects a {
   font-size: 2.5em;
   font-weight: bold;
+}
+
+.projects a {
   white-space: nowrap;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
