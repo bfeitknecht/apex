@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The logo of the dynamic version looks like the brand mark: the caret inverts the page, the `@` has the page's colours.
+- The logo of the dynamic version is the brand mark in every scheme: a white caret on black, a black `@` on white. The pointer over it inverts both cells.
 - The help names Tab and Shift-Tab for the links, and Tab to the logo for the lichen colony.
 - `just serve --static` runs `typst watch`: a change to `static/` or `content/` shows after a reload.
 - `.zed/settings.json` gives tinymist the `html` and `bundle` features.

@@ -9,6 +9,10 @@ use ratatui::Frame;
 pub const WHITE: Color = Color::Rgb(235, 235, 235);
 pub const MUTED: Color = Color::Rgb(130, 130, 130);
 pub const DIM: Color = Color::Rgb(75, 75, 75);
+/// The colours of the logo. They are the same in every scheme: the browser
+/// does not invert a cell that has `PAPER`.
+pub const PAPER: Color = Color::Rgb(255, 255, 255);
+pub const INK: Color = Color::Rgb(0, 0, 0);
 /// Terminals show the destination of a link; browsers have a status bar.
 pub const SHOW_URLS: bool = cfg!(not(target_arch = "wasm32"));
 
