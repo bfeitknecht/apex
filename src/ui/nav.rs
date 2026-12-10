@@ -191,12 +191,15 @@ fn lights_up(item: NavItem, section: usize) -> bool {
 /// The logo, the top bar and the rule under it.
 pub(super) fn draw(f: &mut Frame, app: &App) {
     let width = f.area().width as usize;
-    let mut logo = text_style(WHITE).add_modifier(Modifier::REVERSED | Modifier::BOLD);
+    // As the brand mark: the caret inverts the page, the @ has the page's colours.
+    let mut at = text_style(WHITE).add_modifier(Modifier::BOLD);
     if app.focus == Some(Focus::Logo) {
-        logo = logo.add_modifier(Modifier::UNDERLINED);
+        at = at.add_modifier(Modifier::UNDERLINED);
     }
+    let caret = at.add_modifier(Modifier::REVERSED);
     if width > LOGO_COLUMNS.end - 1 {
-        put_styled(f, LOGO_COLUMNS.start, LOGO_ROW, "^@", logo);
+        put_styled(f, LOGO_COLUMNS.start, LOGO_ROW, "^", caret);
+        put_styled(f, LOGO_COLUMNS.start + 1, LOGO_ROW, "@", at);
     }
     put(f, FIRST_COLUMN - 2, LOGO_ROW, "|", DIM);
 
