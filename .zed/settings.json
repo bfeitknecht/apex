@@ -6,5 +6,12 @@
       "command": "treefmt",
       "arguments": ["--stdin", "{buffer_path}"]
     }
+  },
+  "lsp": {
+    "tinymist": {
+      "settings": {
+        "typstExtraArgs": ["--features", "html,bundle"]
+      }
+    }
   }
 }
