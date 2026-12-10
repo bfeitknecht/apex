@@ -199,11 +199,7 @@ pub(super) fn draw(f: &mut Frame, app: &App) {
     if app.focus == Some(Focus::Logo) {
         caret = caret.add_modifier(Modifier::UNDERLINED);
     }
-    let mut at = caret.add_modifier(Modifier::REVERSED);
-    // The pointer over the logo inverts both cells.
-    if app.hovered == Some(Target::Logo) {
-        (caret, at) = (at, caret);
-    }
+    let at = caret.add_modifier(Modifier::REVERSED);
     if width > LOGO_COLUMNS.end - 1 {
         put_styled(f, LOGO_COLUMNS.start, LOGO_ROW, "^", caret);
         put_styled(f, LOGO_COLUMNS.start + 1, LOGO_ROW, "@", at);
