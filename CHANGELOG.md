@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.30] - 2026-12-11
+
 ### Changed
 
 - The logo of the dynamic version is the brand mark in every scheme: a white caret on black, a black `@` on white. The cell cursor inverts only the cell under it, on the logo too.
