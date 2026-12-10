@@ -18,6 +18,7 @@ pub use portfolio::{
     portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
     FIXED_SECTIONS, FOOTER_X,
 };
+pub use theme::PAPER;
 
 /// Draw the current view.
 pub fn draw(frame: &mut Frame, app: &App) {

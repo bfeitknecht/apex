@@ -4,12 +4,12 @@
 //! from `content`, so a renamed link in `content/profile.toml` renames the top
 //! bar too.
 
-use ratatui::style::Modifier;
+use ratatui::style::{Modifier, Style};
 use ratatui::Frame;
 
 use super::portfolio::FIXED_SECTIONS;
 use super::theme::{
-    hyperlink, put, put_selected, put_styled, ruler, text_style, DIM, MUTED, SHOW_URLS, WHITE,
+    hyperlink, put, put_selected, put_styled, ruler, DIM, INK, MUTED, PAPER, SHOW_URLS,
 };
 use crate::app::{App, Focus, Target};
 use crate::content;
@@ -191,12 +191,19 @@ fn lights_up(item: NavItem, section: usize) -> bool {
 /// The logo, the top bar and the rule under it.
 pub(super) fn draw(f: &mut Frame, app: &App) {
     let width = f.area().width as usize;
-    // As the brand mark: the caret inverts the page, the @ has the page's colours.
-    let mut at = text_style(WHITE).add_modifier(Modifier::BOLD);
+    // As the brand mark, in every scheme: a white caret on black, a black @ on white.
+    let mut caret = Style::default()
+        .fg(PAPER)
+        .bg(INK)
+        .add_modifier(Modifier::BOLD);
     if app.focus == Some(Focus::Logo) {
-        at = at.add_modifier(Modifier::UNDERLINED);
+        caret = caret.add_modifier(Modifier::UNDERLINED);
     }
-    let caret = at.add_modifier(Modifier::REVERSED);
+    let mut at = caret.add_modifier(Modifier::REVERSED);
+    // The pointer over the logo inverts both cells.
+    if app.hovered == Some(Target::Logo) {
+        (caret, at) = (at, caret);
+    }
     if width > LOGO_COLUMNS.end - 1 {
         put_styled(f, LOGO_COLUMNS.start, LOGO_ROW, "^", caret);
         put_styled(f, LOGO_COLUMNS.start + 1, LOGO_ROW, "@", at);

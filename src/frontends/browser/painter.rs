@@ -2,13 +2,16 @@
 //!
 //! Colours and styles follow the old WebGL renderer: `Reset` is white on
 //! black, `REVERSED` swaps the two, and the underline lies at 0.9 of the cell.
-//! The light scheme inverts every colour here. A CSS filter would do the
+//! The light scheme inverts every colour here, except in the cells of the
+//! logo (`PAPER`). A CSS filter would do the
 //! same, but WebKit can draw a filtered canvas at a lower resolution.
 
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
+
+use crate::ui::PAPER;
 
 /// The font of the grid, in the syntax of `FontFaceSet.load`.
 pub const FONT: &str = "16px \"Commit Mono\"";
@@ -154,6 +157,11 @@ impl Painter {
             let (mut foreground, mut background) = (rgb(cell.fg, WHITE), rgb(cell.bg, BLACK));
             if cell.modifier.contains(Modifier::REVERSED) {
                 std::mem::swap(&mut foreground, &mut background);
+            }
+            // The logo keeps its colours: undo the inversion of the pen.
+            if cell.fg == PAPER || cell.bg == PAPER {
+                foreground ^= pen.invert;
+                background ^= pen.invert;
             }
             let left = column as f64 * width;
             if background != BLACK {
