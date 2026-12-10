@@ -17,14 +17,15 @@ const GROUPS: &[Group] = &[
             ("h / l", "previous / next section"),
             ("j / k", "scroll"),
             ("1 - n", "jump to section n"),
-            ("n / N", "next / previous link"),
+            ("tab / n", "next link"),
+            ("S-tab / N", "previous link"),
             ("enter", "open link"),
         ],
     ),
     ("ssh", &[("connect", "ssh -p 2222 0xbf.ch")]),
     (
         "easter eggs",
-        &[("^@ enter x3", "lichen"), ("<< o >>", "polyring")],
+        &[("tab to ^@, enter x3", "lichen"), ("<< o >>", "polyring")],
     ),
     (
         "keys",
