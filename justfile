@@ -69,7 +69,8 @@ build: static
 brand:
     uv run brand/build.py
 
-# `--static`: the static version only (the live site shows it with `?static`).
+# `--static`: the static version only (the live site shows it with `?static`),
+# rebuilt on every change. Reload the page to see it.
 # `--dynamic`: rebuild only the browser frontend over the existing static
 # version, the quick loop for work on the dynamic version. No flag: both.
 # PORT=8090 for another port.
@@ -88,7 +89,17 @@ serve *flags:
     case "$mode" in
         # Wipe first: a boot script or wasm left from an earlier build would
         # upgrade the static version to the dynamic one.
-        static) rm -rf public; just static ;;
+        # typst watch rebuilds public/ on every change to a source.
+        static)
+            rm -rf public
+            mkdir -p public
+            typst watch --features html,bundle --format bundle --no-serve \
+                --root . static/site.typ public &
+            watch=$!
+            # sh runs the watcher with SIGINT ignored: stop it on the way out.
+            trap 'kill "$watch" 2>/dev/null' EXIT
+            trap 'exit 130' INT TERM
+            while [ ! -f public/index.html ]; do sleep 0.2; done ;;
         dynamic)
             [ -f public/index.html ] || just static
             just browser --release
