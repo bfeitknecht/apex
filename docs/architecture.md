@@ -268,7 +268,7 @@ step generates them, so update `llms.txt` when `projects.toml` changes.
 
 ```sh
 just serve      # both toolchains, then serve ./public on :8080
-just serve --static  # Typst only: the static version
+just serve --static  # Typst only: the static version, rebuilt on every change
 just serve --dynamic # Trunk only: the browser frontend over the existing static version
 just build      # ./public: page, then dist over it
 just static        # ./public: page + artifacts
