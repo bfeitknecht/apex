@@ -50,7 +50,7 @@ fn line_keys_and_hover_hit_testing() {
     assert!(!app.hover(2, 3));
     app.key('G');
     assert!(app.scroll_offset > 0);
-    assert!(app.hover(2, 1));
+    assert!(!app.hover(2, 1)); // the logo: the cell cursor inverts it
     app.click(2, 1);
     assert_eq!(app.scroll_offset, 0);
 }

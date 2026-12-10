@@ -30,10 +30,13 @@ impl App {
         }
     }
 
-    /// Update the hover state. Returns `true` over something clickable.
+    /// Update the hover state. Returns `true` over a link that lights up.
+    /// The logo does not light up: the cell cursor inverts it as any cell.
     pub fn hover(&mut self, x: usize, y: usize) -> bool {
         let active = !self.help && matches!(self.view, View::Portfolio(_));
-        self.hovered = self.target_at(x, y).filter(|_| active);
+        self.hovered = self
+            .target_at(x, y)
+            .filter(|target| active && *target != Target::Logo);
         self.hovered.is_some()
     }
 
