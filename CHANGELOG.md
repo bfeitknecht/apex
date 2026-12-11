@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `age.txt` is the post-quantum age key (`age1pq1…`, ML-KEM-768 + X25519). The legacy X25519 key is gone.
+
 ## [0.1.30] - 2026-12-11
 
 ### Changed
