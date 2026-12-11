@@ -105,7 +105,7 @@ jobs:
           projects = tomllib.loads(pathlib.Path("content/projects.toml").read_text())
           expected = [project["name"] for project in projects["project"]]
           html = pathlib.Path("public/index.html").read_text()
-          section = re.search(r"<h2>projects</h2><p>(.*?)</p>", html, re.S).group(1)
+          section = re.search(r'<section class="projects">(.*?)</section>', html, re.S).group(1)
           listed = re.findall(r"<a[^>]*>([^<]+)</a>", section)
           assert listed == expected, f"page lists {listed}, content has {expected}"
           print(len(listed), "projects, in content order:", " ".join(listed))
