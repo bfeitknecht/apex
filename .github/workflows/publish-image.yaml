@@ -15,7 +15,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@master
+    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@3d204ad35febab62627a55eb68b2bc616883ac33 # master
     with:
       platforms: linux/arm64
 
@@ -26,8 +26,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
         with:
           tool: just
       - name: Publish the release notes
