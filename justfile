@@ -1,12 +1,12 @@
+# The commands for this repository.
+
 set shell := ["sh", "-cu"]
 
 export CARGO_TARGET_DIR := env("CARGO_TARGET_DIR", justfile_directory() / "target")
 
-# List the recipes.
+# List the recipes
 default:
     @just --list
-
-# ---------------------------------------------------------------- development
 
 # Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:
@@ -40,8 +40,6 @@ native *args:
 ssh:
     cargo run --release --features ssh --bin ssh
 
-# ----------------------------------------------------------------------- site
-
 # Build the static version and its plain files into ./public, the document root.
 static:
     #!/usr/bin/env sh
@@ -62,21 +60,18 @@ build: static
     rm -f dist/index.html dist/dynamic.html
     cp -R dist/. public/
 
-# --------------------------------------------------------------------- assets
-
-# Render brand/ (mark SVGs and PNGs, favicon.ico, palette.css) from
-# brand/mark.typ and brand/palette.json; copies the favicon into static/assets.
+# Render brand/ (mark SVGs and PNGs, favicon.ico, palette.css) and copy the favicon into static/assets.
 brand:
     uv run brand/build.py
 
-# `--static`: the static version only (the live site shows it with `?static`),
-# rebuilt on every change. Reload the page to see it.
-# `--dynamic`: rebuild only the browser frontend over the existing static
-# version, the quick loop for work on the dynamic version. No flag: both.
-# PORT=8090 for another port.
 # Build the document root and serve it with the shipped sws.toml on :8080 (`--static`, `--dynamic`).
 serve *flags:
     #!/usr/bin/env sh
+    # `--static`: the static version only (the live site shows it with `?static`),
+    # rebuilt on every change. Reload the page to see it.
+    # `--dynamic`: rebuild only the browser frontend over the existing static
+    # version, the quick loop for work on the dynamic version. No flag: both.
+    # PORT=8090 for another port.
     set -eu
     mode=both
     for flag in {{ flags }}; do
@@ -116,8 +111,6 @@ serve *flags:
         SERVER_ERROR_PAGE_404=public/404.html SERVER_CONFIG_FILE=sws.toml \
         SERVER_CACHE_CONTROL_HEADERS=false SERVER_LOG_LEVEL=info \
         static-web-server
-
-# --------------------------------------------------------------- container, release
 
 # Build the container image. `--run` also starts it on :8080 and :2222.
 image *args:
