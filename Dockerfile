@@ -52,7 +52,7 @@ COPY content ./content
 RUN cargo build --release --features ssh --bin ssh
 
 # ---------- runtime ----------
-FROM joseluisq/static-web-server:2.44.3-alpine AS runtime
+FROM joseluisq/static-web-server:2.44.4-alpine AS runtime
 
 COPY --from=ssh /work/target/release/ssh /usr/local/bin/apex-ssh
 # In this order: the static index.html replaces the one from Trunk.
