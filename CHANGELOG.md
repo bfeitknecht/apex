@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The tangled contact links to `https://tangled.org/0xbf.ch`.
+
 ## [0.1.31] - 2026-12-11
 
 ### Changed
