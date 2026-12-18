@@ -57,6 +57,7 @@ impl TextMirror {
             let (width, height) = (metrics.width, metrics.height);
             let _ = style.set_property("--cell-width", &format!("{width}px"));
             let _ = style.set_property("--cell-height", &format!("{height}px"));
+            let _ = style.set_property("font-size", &format!("{}px", metrics.font));
             let _ = style.set_property("line-height", &format!("{height}px"));
             let _ = style.set_property("letter-spacing", &format!("calc({width}px - 1ch)"));
             self.metrics = Some(metrics);

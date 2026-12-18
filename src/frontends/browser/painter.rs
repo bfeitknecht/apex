@@ -15,7 +15,14 @@ use crate::ui::PAPER;
 
 /// The font of the grid, in the syntax of `FontFaceSet.load`.
 pub const FONT: &str = "16px \"Commit Mono\"";
-const FAMILY: &str = "16px \"Commit Mono\", monospace";
+
+/// The font size in CSS pixels at zoom 1.
+pub const BASE_FONT: f64 = 16.0;
+
+/// The font of the grid at `size` CSS pixels, in the syntax of `context.font`.
+fn family(size: f64) -> String {
+    format!("{size}px \"Commit Mono\", monospace")
+}
 
 /// The size of one cell in CSS pixels, snapped to device pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,6 +33,8 @@ pub struct Metrics {
     ascent: f64,
     /// The device pixel ratio of the measurement.
     pub ratio: f64,
+    /// The font size of the measurement, in CSS pixels.
+    pub font: f64,
 }
 
 impl Metrics {
@@ -41,9 +50,12 @@ impl Metrics {
     }
 }
 
-/// The device pixel ratio.
+/// The device pixel ratio. Browser zoom below 100 % makes it less than 1.
 pub fn ratio() -> f64 {
-    web_sys::window().map_or(1.0, |window| window.device_pixel_ratio().max(1.0))
+    web_sys::window()
+        .map(|window| window.device_pixel_ratio())
+        .filter(|ratio| *ratio > 0.0)
+        .unwrap_or(1.0)
 }
 
 pub struct Painter {
@@ -55,9 +67,9 @@ pub struct Painter {
 }
 
 impl Painter {
-    pub fn new(canvas: HtmlCanvasElement) -> Option<Self> {
+    pub fn new(canvas: HtmlCanvasElement, font: f64) -> Option<Self> {
         let context: CanvasRenderingContext2d = canvas.get_context("2d").ok()??.dyn_into().ok()?;
-        let metrics = measure(&context);
+        let metrics = measure(&context, font);
         Some(Self {
             canvas,
             context,
@@ -70,9 +82,9 @@ impl Painter {
         self.metrics
     }
 
-    /// Measure the cell again, for the current device pixel ratio.
-    pub fn measure(&mut self) {
-        self.metrics = measure(&self.context);
+    /// Measure the cell again, for the current device pixel ratio and `font`.
+    pub fn measure(&mut self, font: f64) {
+        self.metrics = measure(&self.context, font);
         self.painted = None;
     }
 
@@ -150,6 +162,7 @@ impl Painter {
             height,
             ascent,
             ratio,
+            font,
         } = self.metrics;
         let context = &self.context;
         for column in 0..buffer.area.width {
@@ -175,7 +188,7 @@ impl Painter {
             }
             pen.fill(context, foreground);
             if !symbol.trim().is_empty() {
-                pen.font(context, cell.modifier);
+                pen.font(context, cell.modifier, font);
                 let _ = context.fill_text(symbol, left, top + ascent);
             }
             if underline {
@@ -207,7 +220,7 @@ impl Pen {
         }
     }
 
-    fn font(&mut self, context: &CanvasRenderingContext2d, modifier: Modifier) {
+    fn font(&mut self, context: &CanvasRenderingContext2d, modifier: Modifier, size: f64) {
         let modifier = modifier & (Modifier::BOLD | Modifier::ITALIC);
         if self.font != Some(modifier) {
             let italic = if modifier.contains(Modifier::ITALIC) {
@@ -220,7 +233,7 @@ impl Pen {
             } else {
                 ""
             };
-            context.set_font(&format!("{italic}{bold}{FAMILY}"));
+            context.set_font(&format!("{italic}{bold}{}", family(size)));
             self.font = Some(modifier);
         }
     }
@@ -254,13 +267,15 @@ fn rgb(color: Color, reset: u32) -> u32 {
 
 /// The cell is the pixel box of a drawn `█`, as in the old renderer: text
 /// metrics include the line gap, so the rows would part.
-fn measure(context: &CanvasRenderingContext2d) -> Metrics {
+fn measure(context: &CanvasRenderingContext2d, font: f64) -> Metrics {
     let ratio = ratio();
+    let scale = font / BASE_FONT;
     let fallback = Metrics {
-        width: 10.0,
-        height: 17.0,
-        ascent: 14.0,
+        width: 10.0 * scale,
+        height: 17.0 * scale,
+        ascent: 14.0 * scale,
         ratio,
+        font,
     };
     let Some(scratch) = web_sys::window()
         .and_then(|window| window.document())
@@ -270,8 +285,8 @@ fn measure(context: &CanvasRenderingContext2d) -> Metrics {
         return fallback;
     };
     // Device pixels, with room around the glyph.
-    let size = (64.0 * ratio).ceil() as u32;
-    let origin = (16.0 * ratio).round();
+    let size = (4.0 * font * ratio).ceil() as u32;
+    let origin = (font * ratio).round();
     scratch.set_width(size);
     scratch.set_height(size);
     let Some(pixels) = scratch
@@ -280,7 +295,7 @@ fn measure(context: &CanvasRenderingContext2d) -> Metrics {
         .flatten()
         .and_then(|context| context.dyn_into::<CanvasRenderingContext2d>().ok())
         .and_then(|scratch| {
-            scratch.set_font(&format!("{}px \"Commit Mono\", monospace", 16.0 * ratio));
+            scratch.set_font(&family(font * ratio));
             scratch.set_fill_style_str("#fff");
             scratch.fill_text("\u{2588}", origin, origin).ok()?;
             let image = scratch
@@ -302,11 +317,12 @@ fn measure(context: &CanvasRenderingContext2d) -> Metrics {
     if right < left || bottom < top {
         return fallback;
     }
-    context.set_font(FAMILY);
+    context.set_font(&family(font));
     Metrics {
         width: (right - left + 1) as f64 / ratio,
         height: (bottom - top + 1) as f64 / ratio,
         ascent: (origin - top as f64) / ratio,
         ratio,
+        font,
     }
 }

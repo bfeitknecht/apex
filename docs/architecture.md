@@ -85,10 +85,18 @@ Details of the swap and the document root: section "The static version" below.
 `frontends::browser` renders `ui::draw` into a Ratatui `TestBackend` and
 paints that buffer on a Canvas 2D (`#grid`), one glyph per cell. It paints
 again only when the buffer or the scroll offset changes. The cell is the pixel
-box of a drawn `█` in Commit Mono at 16 px, snapped to device pixels. `Reset`
+box of a drawn `█` in Commit Mono, snapped to device pixels. `Reset`
 is white on black, `REVERSED` swaps the two. In the light scheme the painter
 inverts every colour: WebKit can draw a canvas with a CSS filter at a lower
-resolution. `touch-action: none` stops pinch zoom, which would blur the canvas. Two layers sit on top:
+resolution.
+
+The app owns the text size (`Browser::zoom`, 16 px at 1, from 0.5 to 4). Page
+zoom in Safari keeps the device pixel ratio and pinch zoom only scales the
+canvas: both blur it. So Cmd or Ctrl with `+` `-` `0`, Ctrl+wheel (a trackpad
+pinch in Chrome and Firefox), the gesture events of Safari and a two-finger
+pinch on a touch screen set the font size instead. The frame loop then
+measures the cell again and the grid reflows. `localStorage` (`apex-zoom`)
+keeps the size. `touch-action: none` stops the browser pinch zoom. Two layers sit on top:
 
 - `#lichen-pixels` holds the colony as `ImageData`, max-pooled at
   `1 << pixelation`. Zooming therefore does not run the simulation again.

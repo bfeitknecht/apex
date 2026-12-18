@@ -51,6 +51,7 @@ web-sys = { version = "0.3", features = [
   "MediaQueryList",
   "MouseEvent",
   "Selection",
+  "Storage",
   "TextMetrics",
   "Touch",
   "TouchEvent",

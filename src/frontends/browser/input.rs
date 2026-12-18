@@ -1,10 +1,10 @@
 //! Keyboard, mouse, wheel and touch, decoded into calls on the shared state.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use wasm_bindgen::JsCast;
-use web_sys::{Document, Element, KeyboardEvent, MouseEvent, TouchEvent, WheelEvent};
+use web_sys::{Document, Element, Event, KeyboardEvent, MouseEvent, TouchEvent, WheelEvent};
 
 use super::{listen, open, Shared};
 use crate::app::Command;
@@ -31,12 +31,24 @@ const GLIDE_DECAY: f64 = 0.95;
 /// A finger that rests this long before it lifts does not glide.
 const REST_MS: f64 = 80.0;
 
+/// The text size factor of one Cmd+ / Cmd- step, and the largest of one wheel event.
+const ZOOM_STEP: f64 = 1.1;
+
+/// Wheel pixels of a trackpad pinch (Ctrl+wheel) that change the text size by
+/// the factor e.
+const ZOOM_WHEEL: f64 = 100.0;
+
+/// The text size at the start of the current pinch. `None` when no pinch runs.
+type Pinch = Rc<Cell<Option<f64>>>;
+
 pub(super) fn install(document: &Document, state: &Shared) {
     let window = web_sys::window().expect("a browser has a window");
+    let pinch = Rc::new(Cell::new(None::<f64>));
     keyboard(&window, state);
     mouse(&window, document, state);
-    wheel(&window, state);
-    touch(&window, state);
+    wheel(&window, state, &pinch);
+    gesture(&window, state, &pinch);
+    touch(&window, state, &pinch);
 }
 
 /// Run `action` on the state and open the URL it returns, after the borrow.
@@ -53,7 +65,26 @@ fn with(state: &Shared, action: impl FnOnce(&mut super::Browser) -> Option<&'sta
 fn keyboard(window: &web_sys::Window, state: &Shared) {
     let state = state.clone();
     listen(window, "keydown", false, move |event: KeyboardEvent| {
-        if event.ctrl_key() || event.meta_key() || event.alt_key() || is_typing(&event) {
+        if is_typing(&event) || event.alt_key() {
+            return;
+        }
+        // Cmd or Ctrl with + - 0 sets the text size instead of the browser zoom.
+        if event.ctrl_key() || event.meta_key() {
+            let factor = match event.key().as_str() {
+                "+" | "=" => ZOOM_STEP,
+                "-" | "_" => 1.0 / ZOOM_STEP,
+                "0" => 0.0,
+                _ => return,
+            };
+            event.prevent_default();
+            with(&state, |browser| {
+                browser.set_zoom(if factor == 0.0 {
+                    1.0
+                } else {
+                    browser.zoom * factor
+                });
+                None
+            });
             return;
         }
         let Some(command) = decode(&event.key(), event.shift_key()) else {
@@ -152,9 +183,10 @@ fn clear_selection() {
     }
 }
 
-/// The wheel and the trackpad scroll by whole rows.
-fn wheel(window: &web_sys::Window, state: &Shared) {
-    let state = state.clone();
+/// The wheel and the trackpad scroll by whole rows. Ctrl+wheel (a trackpad
+/// pinch in Chrome and Firefox) sets the text size.
+fn wheel(window: &web_sys::Window, state: &Shared, pinch: &Pinch) {
+    let (state, pinch) = (state.clone(), pinch.clone());
     let mut travel = 0.0_f64;
     listen(window, "wheel", false, move |event: WheelEvent| {
         event.prevent_default();
@@ -164,6 +196,18 @@ fn wheel(window: &web_sys::Window, state: &Shared) {
             _ => 1.0,
         };
         let delta = event.delta_y() * unit;
+        if event.ctrl_key() {
+            // A Safari pinch sends gesture events too: they set the size.
+            if pinch.get().is_none() {
+                let step = ZOOM_STEP.ln();
+                let factor = (-delta / ZOOM_WHEEL).clamp(-step, step).exp();
+                with(&state, |browser| {
+                    browser.set_zoom(browser.zoom * factor);
+                    None
+                });
+            }
+            return;
+        }
         if travel.signum() != delta.signum() {
             travel = 0.0;
         }
@@ -180,6 +224,56 @@ fn wheel(window: &web_sys::Window, state: &Shared) {
     });
 }
 
+/// Safari sends a pinch as gesture events. Without `prevent_default` Safari
+/// zooms the page and blurs the canvas. On a touch screen the touch
+/// listeners set the size, and these only stop the page zoom.
+fn gesture(window: &web_sys::Window, state: &Shared, pinch: &Pinch) {
+    let own = Rc::new(Cell::new(false));
+    let (start_pinch, start_own, start_state) = (pinch.clone(), own.clone(), state.clone());
+    listen(window, "gesturestart", false, move |event: Event| {
+        event.prevent_default();
+        if start_pinch.get().is_none() {
+            if let Ok(browser) = start_state.try_borrow() {
+                start_pinch.set(Some(browser.zoom));
+                start_own.set(true);
+            }
+        }
+    });
+
+    let (change_pinch, change_own, state) = (pinch.clone(), own.clone(), state.clone());
+    listen(window, "gesturechange", false, move |event: Event| {
+        event.prevent_default();
+        let scale = js_sys::Reflect::get(&event, &"scale".into())
+            .ok()
+            .and_then(|scale| scale.as_f64());
+        if let (true, Some(zoom), Some(scale)) = (change_own.get(), change_pinch.get(), scale) {
+            with(&state, |browser| {
+                browser.set_zoom(zoom * scale);
+                None
+            });
+        }
+    });
+
+    let pinch = pinch.clone();
+    listen(window, "gestureend", false, move |event: Event| {
+        event.prevent_default();
+        if own.replace(false) {
+            pinch.set(None);
+        }
+    });
+}
+
+/// The distance between the first two touches of `event`.
+fn spread(event: &TouchEvent) -> Option<f64> {
+    let touches = event.touches();
+    let (a, b) = (touches.item(0)?, touches.item(1)?);
+    let (dx, dy) = (
+        f64::from(a.client_x() - b.client_x()),
+        f64::from(a.client_y() - b.client_y()),
+    );
+    Some(dx.hypot(dy)).filter(|spread| *spread > 0.0)
+}
+
 #[derive(Default)]
 struct Touch {
     start: Option<(f64, f64)>,
@@ -188,15 +282,29 @@ struct Touch {
     /// Pixels per millisecond. Positive moves the content up.
     velocity: f64,
     moved: bool,
+    /// The distance of two fingers at the start of a pinch.
+    spread: Option<f64>,
 }
 
 /// The page follows the finger by pixels and glides on after release (see
-/// [`glide`]). A tap clicks.
-fn touch(window: &web_sys::Window, state: &Shared) {
+/// [`glide`]). A tap clicks. Two fingers set the text size.
+fn touch(window: &web_sys::Window, state: &Shared, pinch: &Pinch) {
     let touch = Rc::new(RefCell::new(Touch::default()));
 
-    let (start, start_state) = (touch.clone(), state.clone());
+    let (start, start_state, start_pinch) = (touch.clone(), state.clone(), pinch.clone());
     listen(window, "touchstart", true, move |event: TouchEvent| {
+        if let Some(spread) = spread(&event) {
+            // A pinch is no tap and no scroll.
+            if let Ok(mut browser) = start_state.try_borrow_mut() {
+                browser.glide = None;
+                start_pinch.set(Some(browser.zoom));
+                *start.borrow_mut() = Touch {
+                    spread: Some(spread),
+                    ..Touch::default()
+                };
+            }
+            return;
+        }
         if let Some(point) = event.touches().item(0) {
             let (x, y) = (point.client_x() as f64, point.client_y() as f64);
             *start.borrow_mut() = Touch {
@@ -212,12 +320,22 @@ fn touch(window: &web_sys::Window, state: &Shared) {
         }
     });
 
-    let (follow, follow_state) = (touch.clone(), state.clone());
+    let (follow, follow_state, follow_pinch) = (touch.clone(), state.clone(), pinch.clone());
     listen(window, "touchmove", false, move |event: TouchEvent| {
         let Some(point) = event.touches().item(0) else {
             return;
         };
         let mut touch = follow.borrow_mut();
+        if let Some(from) = touch.spread {
+            event.prevent_default();
+            if let (Some(zoom), Some(to)) = (follow_pinch.get(), spread(&event)) {
+                with(&follow_state, |browser| {
+                    browser.set_zoom(zoom * to / from);
+                    None
+                });
+            }
+            return;
+        }
         let Some((start_x, start_y)) = touch.start else {
             return;
         };
@@ -243,7 +361,16 @@ fn touch(window: &web_sys::Window, state: &Shared) {
     });
 
     let state = state.clone();
+    let pinch = pinch.clone();
     listen(window, "touchend", false, move |event: TouchEvent| {
+        if touch.borrow().spread.is_some() {
+            // The pinch ends with its first finger. The other finger does nothing.
+            if event.touches().length() < 2 {
+                pinch.set(None);
+                touch.borrow_mut().spread = None;
+            }
+            return;
+        }
         let (start, moved) = {
             let mut touch = touch.borrow_mut();
             (touch.start.take(), touch.moved)

@@ -53,10 +53,20 @@ const MIN_LICHEN_CELL: usize = 2;
 /// Viewport area in pixels that one lichen cell should cover.
 const LICHEN_CELL_AREA: f64 = 500_000.0;
 
+/// The range of the text size, as a factor of [`painter::BASE_FONT`].
+const MIN_ZOOM: f64 = 0.5;
+const MAX_ZOOM: f64 = 4.0;
+
+/// The `localStorage` key of the text size.
+const ZOOM_KEY: &str = "apex-zoom";
+
 /// The state that the event listeners share with the frame loop.
 pub(crate) struct Browser {
     pub app: App,
     pub metrics: Metrics,
+    /// The text size, as a factor of [`painter::BASE_FONT`]. The app owns it:
+    /// browser zoom in Safari and pinch zoom blur the canvas.
+    pub zoom: f64,
     /// Rows the page has moved past `app.scroll_offset`, in `0.0..1.0`. Only
     /// touch scrolls by pixels; every other input resets it.
     pub fraction: f64,
@@ -68,6 +78,18 @@ pub(crate) struct Browser {
 type Shared = Rc<RefCell<Browser>>;
 
 impl Browser {
+    /// The font size in whole CSS pixels.
+    fn font(&self) -> f64 {
+        (painter::BASE_FONT * self.zoom).round()
+    }
+
+    /// Set the text size. `zoom` is clamped to its range.
+    pub fn set_zoom(&mut self, zoom: f64) {
+        if zoom.is_finite() {
+            self.zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
+        }
+    }
+
     /// Whether the page scrolls by pixels in the current view.
     fn smooth(&self) -> bool {
         matches!(self.app.view, View::Portfolio(_)) && !self.app.help
@@ -261,13 +283,22 @@ fn run(document: &Document) -> Result<(), String> {
         .get_element_by_id("grid")
         .and_then(|element| element.dyn_into().ok())
         .ok_or("no #grid canvas")?;
-    let mut painter = Painter::new(canvas).ok_or("no 2D context")?;
+    let storage = web_sys::window().and_then(|window| window.local_storage().ok().flatten());
+    let zoom = storage
+        .as_ref()
+        .and_then(|storage| storage.get_item(ZOOM_KEY).ok().flatten())
+        .and_then(|zoom| zoom.parse::<f64>().ok())
+        .filter(|zoom| zoom.is_finite())
+        .map_or(1.0, |zoom| zoom.clamp(MIN_ZOOM, MAX_ZOOM));
+    let mut painter =
+        Painter::new(canvas, (painter::BASE_FONT * zoom).round()).ok_or("no 2D context")?;
     let metrics = painter.metrics();
     log!("cell {metrics:?}, device pixel ratio {}", painter::ratio());
 
     let state: Shared = Rc::new(RefCell::new(Browser {
         app: App::new(),
         metrics,
+        zoom,
         fraction: 0.0,
         glide: None,
     }));
@@ -295,8 +326,14 @@ fn run(document: &Document) -> Result<(), String> {
             let viewport = viewport();
             // Zoom and another display change the ratio: measure the cell again,
             // or the cells fall between device pixels and blur.
-            if painter.metrics().ratio != painter::ratio() {
-                painter.measure();
+            let font = browser.font();
+            if painter.metrics().ratio != painter::ratio() || painter.metrics().font != font {
+                if painter.metrics().font != font {
+                    if let Some(storage) = &storage {
+                        let _ = storage.set_item(ZOOM_KEY, &browser.zoom.to_string());
+                    }
+                }
+                painter.measure(font);
                 browser.metrics = painter.metrics();
                 log!("cell {:?}", browser.metrics);
             }

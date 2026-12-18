@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The dynamic version has its own text size. Cmd or Ctrl with `+` `-` `0`, a trackpad pinch and a two-finger pinch on a phone change it. The grid reflows and the text stays sharp, also in Safari. The browser keeps the size for the next visit.
+
+### Fixed
+
+- Browser zoom below 100 % on a display with a device pixel ratio of 1 no longer blurs the canvas.
+
 ## [0.1.32] - 2026-12-17
 
 ### Changed
