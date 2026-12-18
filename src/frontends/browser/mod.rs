@@ -57,9 +57,6 @@ const LICHEN_CELL_AREA: f64 = 500_000.0;
 const MIN_ZOOM: f64 = 0.5;
 const MAX_ZOOM: f64 = 4.0;
 
-/// The `localStorage` key of the text size.
-const ZOOM_KEY: &str = "apex-zoom";
-
 /// The state that the event listeners share with the frame loop.
 pub(crate) struct Browser {
     pub app: App,
@@ -283,22 +280,14 @@ fn run(document: &Document) -> Result<(), String> {
         .get_element_by_id("grid")
         .and_then(|element| element.dyn_into().ok())
         .ok_or("no #grid canvas")?;
-    let storage = web_sys::window().and_then(|window| window.local_storage().ok().flatten());
-    let zoom = storage
-        .as_ref()
-        .and_then(|storage| storage.get_item(ZOOM_KEY).ok().flatten())
-        .and_then(|zoom| zoom.parse::<f64>().ok())
-        .filter(|zoom| zoom.is_finite())
-        .map_or(1.0, |zoom| zoom.clamp(MIN_ZOOM, MAX_ZOOM));
-    let mut painter =
-        Painter::new(canvas, (painter::BASE_FONT * zoom).round()).ok_or("no 2D context")?;
+    let mut painter = Painter::new(canvas, painter::BASE_FONT).ok_or("no 2D context")?;
     let metrics = painter.metrics();
     log!("cell {metrics:?}, device pixel ratio {}", painter::ratio());
 
     let state: Shared = Rc::new(RefCell::new(Browser {
         app: App::new(),
         metrics,
-        zoom,
+        zoom: 1.0,
         fraction: 0.0,
         glide: None,
     }));
@@ -328,11 +317,6 @@ fn run(document: &Document) -> Result<(), String> {
             // or the cells fall between device pixels and blur.
             let font = browser.font();
             if painter.metrics().ratio != painter::ratio() || painter.metrics().font != font {
-                if painter.metrics().font != font {
-                    if let Some(storage) = &storage {
-                        let _ = storage.set_item(ZOOM_KEY, &browser.zoom.to_string());
-                    }
-                }
                 painter.measure(font);
                 browser.metrics = painter.metrics();
                 log!("cell {:?}", browser.metrics);
