@@ -90,13 +90,12 @@ is white on black, `REVERSED` swaps the two. In the light scheme the painter
 inverts every colour: WebKit can draw a canvas with a CSS filter at a lower
 resolution.
 
-The app owns the text size (`Browser::zoom`, 16 px at 1, from 0.5 to 4). Page
-zoom in Safari keeps the device pixel ratio and pinch zoom only scales the
-canvas: both blur it. So Cmd or Ctrl with `+` `-` `0`, Ctrl+wheel (a trackpad
-pinch in Chrome and Firefox), the gesture events of Safari and a two-finger
-pinch on a touch screen set the font size instead. The frame loop then
-measures the cell again and the grid reflows. A reload starts at size 1 again.
-`touch-action: none` stops the browser pinch zoom. Two layers sit on top:
+On desktop, Cmd or Ctrl with `+` or `-` and trackpad pinches change the font
+size. The grid reflows. Cmd or Ctrl with `0` resets the font to 16 px and
+lets the browser reset its page zoom. On mobile, the browser handles pinch
+zoom and panning. The grid keeps its layout.
+
+Two layers sit on top:
 
 - `#lichen-pixels` holds the colony as `ImageData`, max-pooled at
   `1 << pixelation`. Zooming therefore does not run the simulation again.

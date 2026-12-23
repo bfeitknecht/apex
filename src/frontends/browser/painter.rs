@@ -100,22 +100,15 @@ impl Painter {
         blank: bool,
         light: bool,
     ) {
-        let ratio = ratio();
+        let ratio = self.metrics.ratio;
         let (width, height) = (
             (viewport.0 * ratio).round() as u32,
             (viewport.1 * ratio).round() as u32,
         );
-        if self.canvas.width() != width
-            || self.canvas.height() != height
-            || ratio != self.metrics.ratio
-        {
+        if self.canvas.width() != width || self.canvas.height() != height {
             // A new size clears the canvas and its state.
             self.canvas.set_width(width);
             self.canvas.set_height(height);
-            let style = self.canvas.style();
-            // Exactly one canvas pixel per device pixel, or the browser scales it.
-            let _ = style.set_property("width", &format!("{}px", width as f64 / ratio));
-            let _ = style.set_property("height", &format!("{}px", height as f64 / ratio));
             self.painted = None;
         }
         if self

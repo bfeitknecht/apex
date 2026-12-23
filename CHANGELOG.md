@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Mobile browsers handle pinch zoom and panning.
+- Cmd+0 and Ctrl+0 reset the text size and browser zoom together. The canvas follows the viewport when zoom changes.
+
 ## [0.1.34] - 2026-12-18
 
 ### Changed

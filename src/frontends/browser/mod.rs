@@ -61,8 +61,7 @@ const MAX_ZOOM: f64 = 4.0;
 pub(crate) struct Browser {
     pub app: App,
     pub metrics: Metrics,
-    /// The text size, as a factor of [`painter::BASE_FONT`]. The app owns it:
-    /// browser zoom in Safari and pinch zoom blur the canvas.
+    /// Desktop text size as a factor of [`painter::BASE_FONT`].
     pub zoom: f64,
     /// Rows the page has moved past `app.scroll_offset`, in `0.0..1.0`. Only
     /// touch scrolls by pixels; every other input resets it.
