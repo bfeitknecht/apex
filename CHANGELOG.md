@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The canvas hides the browser's selection tint. A swipe clears the selection before the text moves.
+
 ## [0.1.35] - 2026-12-23
 
 ### Fixed

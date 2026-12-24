@@ -133,8 +133,7 @@ fn decode(key: &str, shift: bool) -> Option<Command> {
     })
 }
 
-/// Hover, click and text selection. The text layer covers the page, so the
-/// listeners sit on the window and also see clicks on the colony.
+/// Window listeners also see clicks on the colony.
 fn mouse(window: &web_sys::Window, document: &Document, state: &Shared) {
     let layer = document.get_element_by_id("selectable-text");
     let hover_state = state.clone();
@@ -312,6 +311,7 @@ fn touch(window: &web_sys::Window, state: &Shared) {
             }
             touch.moved = true;
             touch.last_y = y;
+            clear_selection();
         }
         event.prevent_default();
         let now = js_sys::Date::now();

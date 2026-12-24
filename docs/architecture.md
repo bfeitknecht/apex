@@ -95,12 +95,13 @@ size. The grid reflows. Cmd or Ctrl with `0` resets the font to 16 px and
 lets the browser reset its page zoom. On mobile, the browser handles pinch
 zoom and panning. The grid keeps its layout.
 
-Two layers sit on top:
+Two other layers share the grid:
 
 - `#lichen-pixels` holds the colony as `ImageData`, max-pooled at
   `1 << pixelation`. Zooming therefore does not run the simulation again.
-- `#selectable-text` mirrors every cell as real text at the same positions.
-  This layer provides selection, copy and find without one DOM node per cell.
+- `#selectable-text` mirrors every cell behind the canvas. The canvas hides
+  the native selection tint and passes pointer events to the text. This layer
+  provides selection, copy and find without one DOM node per cell.
 
 Touch scrolls the portfolio by pixels. The browser keeps the part of a row in
 `Browser::fraction` and draws the frame one row taller than `app.height`, so

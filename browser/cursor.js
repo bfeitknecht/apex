@@ -133,5 +133,9 @@
     }
   }
   document.addEventListener("selectionchange", selection);
+  // WebKit can replace the selected text without a selectionchange event.
+  new MutationObserver(() => highlights.replaceChildren()).observe(layer, {
+    childList: true,
+  });
   window.addEventListener("resize", selection);
 })();

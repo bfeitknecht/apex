@@ -1,4 +1,4 @@
-//! Selectable text over the painted cells.
+//! Selectable text behind the painted cells.
 
 use ratatui::buffer::Buffer;
 use wasm_bindgen::JsCast;
