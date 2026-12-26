@@ -1,5 +1,3 @@
-# The commands for this repository.
-
 set shell := ["sh", "-cu"]
 
 export CARGO_TARGET_DIR := env("CARGO_TARGET_DIR", justfile_directory() / "target")
@@ -8,9 +6,10 @@ export CARGO_TARGET_DIR := env("CARGO_TARGET_DIR", justfile_directory() / "targe
 default:
     @just --list
 
-# Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
+# Format sources. Use --check to report differences.
+[positional-arguments]
 fmt *flags:
-    treefmt {{ if flags == "--check" { "--ci" } else { flags } }}
+    @if [ "$#" -eq 1 ] && [ "$1" = "--check" ]; then treefmt --ci; else treefmt "$@"; fi
 
 # Refresh the Polyring neighbours in content/polyring.toml from the ring's embed script.
 polyring:
@@ -26,11 +25,21 @@ polyring:
     path.write_text(text)
     print(f"previous {urls[me - 1]}, next {urls[(me + 1) % len(urls)]} ({len(urls)} members)")
 
-# Lints, tests and the wasm32 build. CI runs the same commands.
-check:
-    cargo clippy --all-targets --features ssh
-    cargo test --features ssh
-    cargo check --target wasm32-unknown-unknown
+# Run all checks, including the document root served to visitors.
+check: (fmt "--check") lint test build verify
+
+lint:
+    ruff check brand checks
+    cargo clippy --locked --all-targets --features ssh -- -D warnings
+    cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+
+test:
+    cargo test --locked
+    cargo test --locked --features ssh
+
+# Check the assembled site. Run after build.
+verify:
+    python3 checks/site.py
 
 # The dynamic version in this terminal (native frontend).
 native *args:
@@ -42,73 +51,52 @@ ssh:
 
 # Build the static version and its plain files into ./public, the document root.
 static:
-    #!/usr/bin/env sh
-    set -eu
     mkdir -p public
     typst compile --features html,bundle --format bundle --root . static/site.typ public
 
 # Build the browser frontend of the dynamic version into ./dist (`--release` for production).
 browser *args:
-    trunk build --dist dist --public-url / {{ args }}
+    trunk build {{ args }}
 
 # Build the document root: the static version, then the browser frontend over it.
-build: static
-    #!/usr/bin/env sh
-    set -eu
-    just browser --release
-    # Keep the static index.html.
-    rm -f dist/index.html dist/dynamic.html
-    cp -R dist/. public/
+build: static _assets
+
+# Keep the Typst index. Trunk's HTML is only a build input.
+_assets: (browser "--release")
+    for file in dist/*; do case "$file" in *.html) continue ;; esac; cp "$file" public/; done
 
 # Render brand/ (mark SVGs and PNGs, favicon.ico, palette.css) and copy the favicon into static/assets.
 brand:
     uv run brand/build.py
 
 # Build the document root and serve it with the shipped sws.toml on :8080 (`--static`, `--dynamic`).
+[positional-arguments]
 serve *flags:
     #!/usr/bin/env sh
-    # `--static`: the static version only (the live site shows it with `?static`),
-    # rebuilt on every change. Reload the page to see it.
-    # `--dynamic`: rebuild only the browser frontend over the existing static
-    # version, the quick loop for work on the dynamic version. No flag: both.
-    # PORT=8090 for another port.
     set -eu
-    mode=both
-    for flag in {{ flags }}; do
-        case "$flag" in
-            --static) mode=static ;;
-            --dynamic) mode=dynamic ;;
-            *) echo "serve: unknown flag '$flag' (known: --static, --dynamic)" >&2; exit 1 ;;
-        esac
-    done
-    case "$mode" in
-        # Wipe first: a boot script or wasm left from an earlier build would
-        # upgrade the static version to the dynamic one.
-        # typst watch rebuilds public/ on every change to a source.
-        static)
-            rm -rf public
-            mkdir -p public
+    root=public
+    case "$*" in
+        --static)
+            # Keep old wasm files out of the static preview.
+            root=target/static-preview
+            mkdir -p "$root"
+            typst compile --features html,bundle --format bundle --root . static/site.typ "$root"
             typst watch --features html,bundle --format bundle --no-serve \
-                --root . static/site.typ public &
+                --root . static/site.typ "$root" &
             watch=$!
             # sh runs the watcher with SIGINT ignored: stop it on the way out.
             trap 'kill "$watch" 2>/dev/null' EXIT
-            trap 'exit 130' INT TERM
-            while [ ! -f public/index.html ]; do sleep 0.2; done ;;
-        dynamic)
+            trap 'exit 130' INT TERM ;;
+        --dynamic)
             [ -f public/index.html ] || just static
-            just browser --release
-            rm -f dist/index.html dist/dynamic.html
-            cp -R dist/. public/ ;;
-        both) just build ;;
+            just _assets ;;
+        "") just build ;;
+        *) echo "usage: just serve [--static|--dynamic]" >&2; exit 1 ;;
     esac
-    # The server, the `/cv` rewrite, the 404 page and the headers are the ones
-    # that ship (Dockerfile). The server comes from the flake: no container.
-    # PORT picks the local port (default 8080): `PORT=8090 just serve --static`.
     port="${PORT:-8080}"
     echo "serving on http://127.0.0.1:${port}/"
-    SERVER_HOST=127.0.0.1 SERVER_PORT="$port" SERVER_ROOT=public \
-        SERVER_ERROR_PAGE_404=public/404.html SERVER_CONFIG_FILE=sws.toml \
+    SERVER_HOST=127.0.0.1 SERVER_PORT="$port" SERVER_ROOT="$root" \
+        SERVER_ERROR_PAGE_404="$root/404.html" SERVER_CONFIG_FILE=sws.toml \
         SERVER_CACHE_CONTROL_HEADERS=false SERVER_LOG_LEVEL=info \
         static-web-server
 

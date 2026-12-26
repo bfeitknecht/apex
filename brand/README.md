@@ -1,7 +1,6 @@
 # brand
 
-The 0xbf mark and palette, in one place. Two sources, everything else is
-generated: edit `mark.typ` or `palette.json`, then run `just brand`.
+Edit `mark.typ`, `wallpaper.typ` or `palette.json`. Run `just brand` to rebuild the assets.
 
 The mark has one form for every theme: black shape, white `^`, white box, black
 `@`. Never invert it, and never color it with theme variables (owner,
@@ -36,9 +35,8 @@ One grey scale, `oklch(L 0 0)`, no hue.
 | `surface` | `oklch(92% 0 0)` `#e4e4e4` | `oklch(27% 0 0)` `#262626` | raised blocks, code   |
 
 The blog (thyme's default theme), the gallery and the
-authentik brand CSS use these values. 0xbf.ch does not: its static version has
-no CSS (the browser's own styles), and its dynamic version stays black and
-white on purpose: it is a terminal.
+authentik brand CSS use these values. The static site uses `static/site.css`.
+The dynamic site uses the terminal palette in `src/ui/theme.rs`.
 
 ## Copies elsewhere
 

@@ -8,17 +8,6 @@ versions.
 | **static**  | Typst, plain HTML | `static/` |
 | **dynamic** | Rust, Ratatui     | `src/`    |
 
-```mermaid
-flowchart LR
-  content[content/] --> static[static: Typst]
-  content --> app[dynamic: App and UI]
-  app --> wasm[browser: WebAssembly]
-  app --> ssh[ssh: apex-ssh]
-  app --> native[native: your terminal]
-  static --> doc[one document at /]
-  doc -->|WebAssembly available| wasm
-```
-
 `/` returns the static version. A boot script replaces it with the dynamic
 version if the browser can run WebAssembly. `/?static` keeps the static one.
 
@@ -30,19 +19,23 @@ ssh -p 2222 0xbf.ch
 
 ## Develop
 
+Run `nix develop` or use direnv. The flake pins the build tools.
+
 ```sh
 just serve    # build both versions, serve :8080
 just native   # dynamic version in this terminal
 just ssh      # dynamic version over SSH (needs APEX_SSH_HOST_KEY)
-just check    # lints, tests, wasm32 build
+just fmt      # format sources
+just check    # format check, lint, tests, release build and site checks
 ```
 
-You need stable Rust with `wasm32-unknown-unknown`, `trunk`, Typst 0.15.1 or
-later, `just` and `python3`.
+Run `just` for all commands. Use `just lint`, `just test`, or
+`just build verify` for a shorter feedback loop.
 
 ## Release
 
-Add a section to `CHANGELOG.md`. Set the version in `Cargo.toml`. Then:
+Date the release in `CHANGELOG.md`. Set the version in `Cargo.toml` and
+`Cargo.lock`. Run `just check`. Commit and push before you tag:
 
 ```sh
 just release --check

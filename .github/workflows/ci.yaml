@@ -10,103 +10,17 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  rust:
+  check:
     runs-on: ubuntu-latest
     env:
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          targets: wasm32-unknown-unknown
-          components: clippy
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - name: Lints
-        run: |
-          set -o pipefail
-          cargo clippy --all-targets --features ssh -- -D warnings 2>&1 | tee clippy.log
-      - name: Report the lint errors
-        if: failure()
-        run: |
-          echo "::error::clippy.log: $(wc -c < clippy.log 2>/dev/null || echo 0) bytes, $(wc -l < clippy.log 2>/dev/null || echo 0) lines"
-          echo "::error::$(rustc --version 2>&1) | $(cargo --version 2>&1)"
-          grep -a -i "error" clippy.log 2>/dev/null | head -8 | while IFS= read -r line; do
-            echo "::error::${line//%/%25}"
-          done
-          tail -n 12 clippy.log 2>/dev/null | while IFS= read -r line; do
-            echo "::error::${line//%/%25}"
-          done
-      - name: Tests
-        run: |
-          cargo test
-          cargo test --features ssh
-      - name: Browser target compiles
-        run: cargo check --target wasm32-unknown-unknown
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
-        with:
-          tool: trunk
-      - name: Browser bundle
-        run: |
-          set -eu
-          trunk build --release
-          test -f dist/apex.js
-          test -f dist/apex_bg.wasm
-          test -f dist/dynamic.css
-          test -f dist/cursor.js
-          test -f dist/CommitMono-400-Regular.otf
-
-  static:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Build the Typst bundle
-        run: |
-          set -o pipefail
-          docker run --rm -v "$PWD:/work" -w /work \
-            ghcr.io/typst/typst:0.15.1 \
-            compile --features html,bundle --format bundle \
-            --root . static/site.typ public 2>&1 | tee static.log
-      - name: Report the build errors
-        if: failure()
-        run: |
-          grep -a -i "error" static.log 2>/dev/null | head -12 | while IFS= read -r line; do
-            echo "::error::${line//%/%25}"
-          done
-          tail -n 12 static.log 2>/dev/null | while IFS= read -r line; do
-            echo "::error::${line//%/%25}"
-          done
-      - name: Bundle looks right
-        run: |
-          set -eu
-          test -f public/index.html
-          test -f public/404.html
-          test -f public/sitemap.xml
-          test -f public/robots.txt
-          test -f public/llms.txt
-          test -f public/assets/favicon.svg
-          test -f public/age.txt
-          test -f public/pgp.txt
-          test -f public/cv.pdf
-          grep -q 'shell.id = "dynamic-shell"' public/index.html
-          if grep -q -e 'rel="stylesheet"' -e 'id="dynamic-shell"' public/index.html public/404.html; then
-            exit 1
-          fi
-          grep -q '<a href="/">dynamic version</a>' public/index.html
-          grep -q '>cv</a>' public/index.html
-          grep -q '>blog</a>' public/index.html
-          grep -q '>gallery</a>' public/index.html
-          cmp content/cv.pdf public/cv.pdf
-      - name: The static version lists what the dynamic one lists
-        run: |
-          python3 - <<'CHECK'
-          import pathlib, re, tomllib
-
-          projects = tomllib.loads(pathlib.Path("content/projects.toml").read_text())
-          expected = [project["name"] for project in projects["project"]]
-          html = pathlib.Path("public/index.html").read_text()
-          section = re.search(r'<section class="projects">(.*?)</section>', html, re.S).group(1)
-          listed = re.findall(r"<a[^>]*>([^<]+)</a>", section)
-          assert listed == expected, f"page lists {listed}, content has {expected}"
-          print(len(listed), "projects, in content order:", " ".join(listed))
-          CHECK
+      # The Format workflow runs the format check separately.
+      - run: nix develop -c just lint test build verify

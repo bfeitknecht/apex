@@ -2,17 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["pillow>=11"]
 # ///
-"""Render every brand file from its two sources: mark.typ and palette.json.
-
-Run with `just brand` (uv run brand/build.py). Needs `typst` on PATH.
-Outputs (all in brand/, plus the copies the site serves):
-  mark[-<shape>].svg                 the mark per shape (circle has no suffix)
-  png/mark[-<shape>]-<size>.png      16 to 1024 px
-  favicon.ico                        16, 32, 48, 64 px (rounded)
-  png/wallpaper-{dark,light}.png     the NULL wallpaper (wallpaper.typ), 3024 x 1964
-  palette.css                        CSS custom properties from palette.json
-  ../static/assets/favicon.{svg,ico}, apple-touch-icon.png, mark.svg
-"""
+"""Render the brand assets and copy the public icons to static/assets."""
 
 import json
 import shutil

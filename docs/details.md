@@ -1,15 +1,5 @@
 # Details
 
-From the former README.
-
-## Static and dynamic
-
-`https://0xbf.ch/?static` shows the static version in any browser: the boot
-script skips the dynamic one. The dynamic version's footer links to it
-(`</>`), and the static version's footer links back. Locally,
-`just serve --static` serves only the static version on `:8080`. `typst watch`
-rebuilds it on every change; reload the page to see it.
-
 ## Polyring
 
 The footer carries the Polyring webring (`<< o >>`: previous, hub, next; `<o>` when narrow) in the
@@ -29,7 +19,7 @@ terminal to 20–240 × 8–120 cells.
 
 ```sh
 ssh-keygen -t ed25519 -N '' -f ~/.config/apex/ssh_host_ed25519_key   # once
-APEX_SSH_HOST_KEY="$HOME/.config/apex/ssh_host_ed25519_key" just ssh
+with-env {APEX_SSH_HOST_KEY: ($nu.home-path | path join .config apex ssh_host_ed25519_key)} { just ssh }
 ssh -p 2222 localhost                                              # another terminal
 ```
 
@@ -49,26 +39,9 @@ repository.
 If you set an allowlist and do not select a mode, the server does not start.
 This behaviour prevents an accidental public service.
 
-## Navigation
-
-- `j`/`k`, arrow keys and the wheel scroll by one line. A swipe scrolls by pixels. `gg`/`G` and
-  Home/End jump to the top or to the bottom.
-- `h`/`l` and `1`–`3` select about, projects or contact. Tab and `n`/`N` move to
-  the next or previous link.
-- Enter opens the focused link. A terminal shows the destination next to the
-  link. `?` opens the help, Esc closes it and `q` quits.
-- Hidden colony: press Tab to focus the logo (`^@`), then Enter three times.
-- In lichen, space pauses the run, `-`/`+` set the interval, `0` resets it and
-  scrolling changes the pixelation. The full table is in
-  `docs/architecture.md`.
-
 ## Lichen
 
-The lichen colony is a differential-growth simulation. Terminals draw it with
-half-blocks. The browser draws it with pooled pixels. The browser sizes its
-cells from the viewport, so zooming does not run the simulation again. The
-output is an approximation: single pixels can differ from the original. It does
-not use sixel.
-
-The Unicode visual left the crate. Its code and fonts are in
-`.private/unicode` (not in git).
+Focus the logo with Tab. Press Enter three times. See [keys](architecture.md#keys).
+`src/visuals/lichen.rs` updates the colony. Terminals draw two pixels per
+cell with half blocks. The browser draws a separate canvas. Both use the
+brightest cell in each block so a single spore stays visible when zoomed out.
