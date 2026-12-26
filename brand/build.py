@@ -6,10 +6,9 @@
 
 Run with `just brand` (uv run brand/build.py). Needs `typst` on PATH.
 Outputs (all in brand/, plus the copies the site serves):
-  mark[-<shape>][-dark].svg          the mark per shape (circle has no suffix),
-                                     light and dark variant
-  png/mark[-<shape>][-dark]-<size>.png  16 to 1024 px
-  favicon.ico                        16, 32, 48, 64 px (rounded, light)
+  mark[-<shape>].svg                 the mark per shape (circle has no suffix)
+  png/mark[-<shape>]-<size>.png      16 to 1024 px
+  favicon.ico                        16, 32, 48, 64 px (rounded)
   png/wallpaper-{dark,light}.png     the NULL wallpaper (wallpaper.typ), 3024 x 1964
   palette.css                        CSS custom properties from palette.json
   ../static/assets/favicon.{svg,ico}, apple-touch-icon.png, mark.svg
@@ -33,12 +32,11 @@ SHAPES = {"circle": "", "square": "-square", "rounded": "-rounded"}
 
 
 def typst(
-    variant: str,
     fmt: str,
     out: Path,
+    inputs: dict[str, str],
     ppi: float | None = None,
     source: str = "mark.typ",
-    shape: str = "circle",
 ) -> None:
     cmd = [
         "typst",
@@ -47,11 +45,9 @@ def typst(
         fmt,
         "--font-path",
         str(FONTS),
-        "--input",
-        f"variant={variant}",
-        "--input",
-        f"shape={shape}",
     ]
+    for key, value in inputs.items():
+        cmd += ["--input", f"{key}={value}"]
     if ppi:
         cmd += ["--ppi", f"{ppi:g}"]
     subprocess.run([*cmd, str(BRAND / source), str(out)], check=True)
@@ -60,25 +56,23 @@ def typst(
 def main() -> None:
     (BRAND / "png").mkdir(exist_ok=True)
     for shape, name in SHAPES.items():
-        for variant, suffix in (("light", ""), ("dark", "-dark")):
-            stem = f"mark{name}{suffix}"
-            typst(variant, "svg", BRAND / f"{stem}.svg", shape=shape)
-            for size in SIZES:
-                # The page is 32 pt; 72 pt per inch.
-                typst(
-                    variant,
-                    "png",
-                    BRAND / "png" / f"{stem}-{size}.png",
-                    ppi=size * 72 / 32,
-                    shape=shape,
-                )
+        inputs = {"shape": shape}
+        typst("svg", BRAND / f"mark{name}.svg", inputs)
+        for size in SIZES:
+            # The page is 32 pt; 72 pt per inch.
+            typst(
+                "png",
+                BRAND / "png" / f"mark{name}-{size}.png",
+                inputs,
+                ppi=size * 72 / 32,
+            )
 
     # 144 ppi: 1 pt = 2 px, the page is the display size in pixels.
     for variant in ("dark", "light"):
         typst(
-            variant,
             "png",
             BRAND / "png" / f"wallpaper-{variant}.png",
+            {"variant": variant},
             ppi=144,
             source="wallpaper.typ",
         )

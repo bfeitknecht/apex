@@ -1,14 +1,12 @@
 // The 0xbf mark: "^@", the "@" inverted in a box, on a filled shape.
 //
-// Inputs, with `--input name=value`:
-// - variant: light (default; black shape, white glyphs) or dark.
-// - shape: circle (default), square or rounded. The circle needs smaller
-//   glyphs to keep them inside its edge.
-#let variant = sys.inputs.at("variant", default: "light")
+// One logo for every theme: black shape, white "^", white box, black "@".
+// Do not invert it and do not use theme colors.
+//
+// Input, with `--input shape=value`: circle (default), square or rounded.
+// The circle needs smaller glyphs to keep them inside its edge.
 #let shape = sys.inputs.at("shape", default: "circle")
-#let (fill, ink) = if variant == "dark" { (white, black) } else {
-  (black, white)
-}
+#let (fill, ink) = (black, white)
 #let size = if shape == "circle" { 19pt } else { 23pt }
 
 #set page(width: 32pt, height: 32pt, margin: 0pt, fill: none)
