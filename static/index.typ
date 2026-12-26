@@ -7,13 +7,12 @@
 #let link(url, label) = if url == "" { label } else { html.a(href: url, label) }
 
 #html.header({
-  html.h1("basil feitknecht")
+  html.h1(lower(profile.name))
   html.p(profile.description.trim().replace("\n", " "))
   html.p(profile.about.trim().replace("\n", " "))
 })
 
 #html.main({
-  // The names are big, the descriptions run on between them.
   html.section(class: "projects", {
     html.h1("projects")
     html.p([

@@ -1,7 +1,3 @@
-// The static version of 0xbf.ch: plain HTML with a little inline CSS.
-//
-//   typst compile --features html,bundle --format bundle --root . static/site.typ public
-
 #let origin = "https://0xbf.ch"
 
 #let page(
@@ -34,7 +30,7 @@
 #let profile = toml("../content/profile.toml")
 
 #document("index.html", page(
-  title: lower(profile.title),
+  title: lower(profile.name),
   description: profile.description.trim().replace("\n", " "),
   path: "/",
   boot: true,
@@ -64,7 +60,20 @@
   "</urlset>\n"
 })
 #asset("robots.txt", read("robots.txt"))
-#asset("llms.txt", read("llms.txt"))
+#let projects = (
+  toml("../content/projects.toml")
+    .project
+    .map(project => {
+      let label = if project.url == "" { project.name } else {
+        "[" + project.name + "](" + project.url + ")"
+      }
+      "- " + label + ": " + project.description
+    })
+)
+#asset(
+  "llms.txt",
+  read("llms.txt").replace("{{projects}}", projects.join("\n")),
+)
 #asset("age.txt", read("../content/age.txt", encoding: none))
 #asset("pgp.txt", read("../content/pgp.txt", encoding: none))
 #asset("cv.pdf", read("../content/cv.pdf", encoding: none))

@@ -1,12 +1,6 @@
-# Read by both versions: `src/content.rs` and `static/index.typ`.
-
 name = "Basil Feitknecht"
-email = "io+www@0xbf.ch"
-# How the address is shown when it is also a link.
-email_label = "io@0xbf.ch"
 eyebrow = "Grüezi"
 
-title = "Basil Feitknecht"
 description = '''
 BSc Computer Science ETH Zürich. Programming languages, formal methods,
 information security, computer systems and networks, and machine learning.

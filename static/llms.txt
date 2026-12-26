@@ -2,7 +2,7 @@
 
 > Personal site and portfolio of Basil Feitknecht. BSc Computer Science ETH Zürich. Programming languages, formal methods, information security, computer systems and networks, and machine learning.
 
-The site is one URL with two versions and one set of content. The static version is plain HTML with a little inline CSS, compiled from Typst: browsers without JavaScript get it, and any browser at `https://0xbf.ch/?static`. The dynamic version is a terminal-style Ratatui program with three frontends: the browser (WebAssembly, drawn by Ratzilla), SSH (`ssh -p 2222 0xbf.ch`, any username, no password, no key) and native. The static version is the best source for a language model.
+Use [the static page](https://0xbf.ch/?static) for plain HTML. It works without JavaScript. The interactive version runs in the browser, in a terminal and over SSH (`ssh -p 2222 0xbf.ch`).
 
 ## Pages
 
@@ -11,14 +11,7 @@ The site is one URL with two versions and one set of content. The static version
 
 ## Projects
 
-- [impli](https://github.com/bfeitknecht/impli): An interpreter for the IMP language in Haskell, with a WebAssembly web frontend.
-- [macho](https://github.com/bfeitknecht/ES-mini-project): Abnormal machine sound detection in C, for an embedded systems course.
-- [spicky](https://github.com/bfeitknecht/spicky): A Typst cheatsheet package and template.
-- [infra](https://github.com/bfeitknecht/infra): Talos Linux Kubernetes cluster across a Raspberry Pi and an Oracle Cloud node, reconciled by Flux.
-- [omni](https://github.com/bfeitknecht/omni): One Nix configuration for every machine, from the laptop to the dev VM (2025 – present).
-- [thyme](https://github.com/bfeitknecht/thyme): Static site generator and monochrome blog package in pure Typst.
-- [apex](https://github.com/bfeitknecht/apex): This site: a dynamic version (Ratatui, in the browser, over SSH and natively) and a static version (plain HTML from Typst).
-- [glob](https://blog.0xbf.ch): The blog, on programming languages, formal methods, systems, and side projects. Built with `thyme`.
+{{projects}}
 
 ## Optional
 

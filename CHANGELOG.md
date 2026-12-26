@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The browser reuses the page layout and skips drawing idle frames. The native terminal waits for input when the colony is idle.
+- The project list in `llms.txt` now comes from `content/projects.toml`.
+
+### Fixed
+
+- Resizing keeps keyboard focus on the same link.
+- `d` and `u` scroll half a page. SSH also supports Home, End, Page Up and Page Down.
+- The static page stays visible if the browser cannot start the dynamic version.
+
 ## [0.1.36] - 2026-12-24
 
 ### Fixed
