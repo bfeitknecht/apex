@@ -1,10 +1,3 @@
-//! Plain-text helpers for the content and the layout.
-
-/// Character column of `word` in `text` as a whole word, if present.
-pub fn word_column(text: &str, word: &str) -> Option<usize> {
-    word_columns(text, word).first().copied()
-}
-
 /// Character columns of every whole-word `word` in `text`.
 pub fn word_columns(text: &str, word: &str) -> Vec<usize> {
     let chars: Vec<char> = text.chars().collect();
@@ -43,19 +36,22 @@ pub fn wrap_lines(text: &str, width: usize) -> Vec<String> {
     let mut result = Vec::new();
     for paragraph in text.split('\n') {
         let mut line = String::new();
+        let mut used = 0;
         for word in paragraph.split_whitespace() {
-            let mut chars = word.chars().peekable();
-            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+            if used > 0 && used + 1 + word.chars().count() > width {
                 result.push(std::mem::take(&mut line));
-            }
-            if !line.is_empty() {
+                used = 0;
+            } else if used > 0 {
                 line.push(' ');
+                used += 1;
             }
-            while let Some(c) = chars.next() {
-                line.push(c);
-                if line.chars().count() == width && chars.peek().is_some() {
+            for c in word.chars() {
+                if used == width {
                     result.push(std::mem::take(&mut line));
+                    used = 0;
                 }
+                line.push(c);
+                used += 1;
             }
         }
         result.push(line);
@@ -77,9 +73,9 @@ mod tests {
 
     #[test]
     fn only_whole_words_have_a_column() {
-        assert_eq!(word_column("check my cv.", "cv"), Some(9));
-        assert_eq!(word_column("cvs recv", "cv"), None);
-        assert_eq!(word_column("", "cv"), None);
+        assert_eq!(word_columns("check my cv.", "cv"), [9]);
+        assert!(word_columns("cvs recv", "cv").is_empty());
+        assert!(word_columns("", "cv").is_empty());
         assert_eq!(word_columns("a cv, a cv", "cv"), [2, 8]);
     }
 

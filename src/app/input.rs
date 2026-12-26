@@ -1,8 +1,5 @@
-//! Keyboard input, after a frontend has decoded its own events.
-
 use super::{App, Focus, View};
 
-/// Everything a key can mean. Every frontend decodes its events into this.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Back,
@@ -27,59 +24,45 @@ impl App {
         if command != Command::Activate {
             self.logo_presses = 0;
         }
+        let second_g = command == Command::Key('g') && self.pending_g;
+        self.pending_g = command == Command::Key('g') && !second_g && !self.help;
+        if matches!(command, Command::Key(c) if !matches!(c, 'n' | 'N'))
+            || matches!(
+                command,
+                Command::PageUp | Command::PageDown | Command::Top | Command::Bottom
+            )
+        {
+            self.unfocus_nav();
+        }
         match command {
             Command::Back => self.back(),
+            Command::Key('?') => self.help = !self.help,
+            _ if self.help => {}
             Command::Activate => return self.activate(),
-            Command::FocusNext => self.focus_link(false),
-            Command::FocusPrevious => self.focus_link(true),
-            Command::SectionNext => self.change_section(1),
-            Command::SectionPrevious => self.change_section(-1),
-            Command::LineUp => self.navigate(-1),
-            Command::LineDown => self.navigate(1),
-            Command::PageUp => self.navigate(-self.page_step()),
-            Command::PageDown => self.navigate(self.page_step()),
-            Command::Top => {
-                self.key('g');
-                self.key('g');
-            }
-            Command::Bottom => self.key('G'),
-            Command::Key(key) => self.key(key),
+            Command::FocusNext | Command::Key('n') => self.focus_link(false),
+            Command::FocusPrevious | Command::Key('N') => self.focus_link(true),
+            Command::SectionNext | Command::Key('l') => self.change_section(1),
+            Command::SectionPrevious | Command::Key('h') => self.change_section(-1),
+            Command::LineUp | Command::Key('k') => self.navigate(-1),
+            Command::LineDown | Command::Key('j') => self.navigate(1),
+            Command::PageUp | Command::Key('u') => self.navigate(-self.page_step()),
+            Command::PageDown | Command::Key('d') => self.navigate(self.page_step()),
+            Command::Top => self.go_to_top(),
+            Command::Key('g') if second_g => self.go_to_top(),
+            Command::Bottom | Command::Key('G') => self.go_to_bottom(),
+            Command::Key(key @ '1'..='9') => self.select_section(key as usize - '1' as usize),
+            Command::Key(key) => self.visual_key(key),
         }
         None
     }
 
     fn page_step(&self) -> i32 {
-        self.height.saturating_sub(4).max(1) as i32
+        (self.page.viewport / 2).max(1) as i32
     }
 
-    /// Apply a character key.
-    pub fn key(&mut self, key: char) {
-        self.clear_hover();
-        if !matches!(key, 'n' | 'N') {
-            self.unfocus_nav();
-        }
-        if key == '?' {
-            self.help = !self.help;
-            self.pending_g = false;
-            return;
-        }
-        if self.help {
-            return;
-        }
-        let second_g = key == 'g' && self.pending_g;
-        self.pending_g = key == 'g' && !second_g;
-        match key {
-            '1'..='9' => self.select_section(key as usize - '1' as usize),
-            'h' => self.change_section(-1),
-            'l' => self.change_section(1),
-            'j' => self.navigate(1),
-            'k' => self.navigate(-1),
-            'n' => self.focus_link(false),
-            'N' => self.focus_link(true),
-            'g' if second_g => self.go_to_top(),
-            'G' => self.go_to_bottom(),
-            _ => self.visual_key(key),
-        }
+    #[cfg(test)]
+    pub(crate) fn key(&mut self, key: char) {
+        self.apply(Command::Key(key));
     }
 
     fn visual_key(&mut self, key: char) {
@@ -92,7 +75,7 @@ impl App {
             '-' => pacer.slower(),
             '0' => pacer.reset_speed(),
             ' ' => pacer.toggle_pause(),
-            'r' => self.lichen.reset((self.seed)()),
+            'r' => self.lichen.reset(super::seed()),
             _ => {}
         }
     }
@@ -121,7 +104,7 @@ impl App {
         }
     }
 
-    pub fn unfocus_nav(&mut self) {
+    fn unfocus_nav(&mut self) {
         if matches!(self.focus, Some(Focus::Logo | Focus::Destination(_))) {
             self.focus = None;
         }

@@ -10,7 +10,7 @@ use super::{listen, open, Shared};
 use crate::app::Command;
 
 /// Character keys of the application. The browser keeps all other keys.
-const APPLICATION_KEYS: &str = "123456789hjkl nNgGr-+=0?";
+const APPLICATION_KEYS: &str = "123456789hjkldu nNgGr-+=0?";
 
 /// Pointer travel in pixels above which a press is a text selection.
 const DRAG_THRESHOLD: f64 = 4.0;
@@ -56,7 +56,10 @@ pub(super) fn install(document: &Document, state: &Shared) {
 /// Run `action` on the state and open the URL it returns, after the borrow.
 fn with(state: &Shared, action: impl FnOnce(&mut super::Browser) -> Option<&'static str>) {
     let url = match state.try_borrow_mut() {
-        Ok(mut browser) => action(&mut browser),
+        Ok(mut browser) => {
+            browser.dirty = true;
+            action(&mut browser)
+        }
         Err(_) => return log!("busy: input dropped"),
     };
     if let Some(url) = url {
@@ -142,7 +145,9 @@ fn mouse(window: &web_sys::Window, document: &Document, state: &Shared) {
             return;
         };
         let (x, y) = browser.cell_at(event.client_x() as f64, event.client_y() as f64);
+        let previous = browser.app.hovered;
         let clickable = browser.app.hover(x, y);
+        browser.dirty |= previous != browser.app.hovered;
         if let Some(layer) = &layer {
             let _ = layer.set_attribute("data-clickable", if clickable { "true" } else { "false" });
         }
@@ -153,6 +158,7 @@ fn mouse(window: &web_sys::Window, document: &Document, state: &Shared) {
     listen(window, "mouseout", true, move |event: MouseEvent| {
         if event.related_target().is_none() {
             if let Ok(mut browser) = leave_state.try_borrow_mut() {
+                browser.dirty |= browser.app.hovered.is_some();
                 browser.app.clear_hover();
             }
         }

@@ -1,15 +1,4 @@
-//! Public SSH frontend: every session gets its own portfolio instance.
-//!
-//! The server only serves the portfolio. It provides no system shell, no `exec`,
-//! no SFTP and no forwarding. A PTY is required to start a session.
-//!
-//! Configuration is read from the environment:
-//!
-//! - `APEX_SSH_HOST_KEY`: path to an existing unencrypted Ed25519 host key.
-//! - `APEX_SSH_LISTEN`: bind address, `0.0.0.0:2222` by default.
-//! - `APEX_SSH_PUBLIC`: `1` accepts any client, `0` requires an allowlist.
-//! - `APEX_SSH_AUTHORIZED_KEYS`: one OpenSSH public key per line, key-only mode.
-//! - `APEX_SSH_USER`: username key-only mode accepts, `apex` by default.
+//! One PTY per client. Never start a system shell or accept commands.
 
 mod decoder;
 mod session;
@@ -28,7 +17,6 @@ use tokio::sync::{mpsc, OwnedSemaphorePermit, Semaphore};
 use session::{Input, Size};
 use settings::Settings;
 
-/// Concurrent sessions per server process.
 const MAX_SESSIONS: usize = 32;
 
 /// Limits of the terminal size. A hostile client can request any size.
@@ -225,6 +213,7 @@ impl server::Handler for Client {
         if self.channel == Some(channel) {
             self.input = None;
             self.channel = None;
+            self.size = None;
             self.permit = None;
         }
         Ok(())
@@ -239,7 +228,6 @@ fn decide(accept: bool) -> Auth {
     }
 }
 
-/// Clamp a client-requested terminal size into the range the UI supports.
 fn dimensions(width: u32, height: u32) -> Size {
     (
         width.clamp(MIN_WIDTH, MAX_WIDTH) as u16,
@@ -247,7 +235,6 @@ fn dimensions(width: u32, height: u32) -> Size {
     )
 }
 
-/// Bind and serve until the process is stopped.
 async fn serve() -> Result<(), Box<dyn Error>> {
     let path = env::var("APEX_SSH_HOST_KEY")
         .map_err(|_| "Set APEX_SSH_HOST_KEY to an existing unencrypted Ed25519 SSH host key")?;
@@ -280,7 +267,6 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Run the SSH frontend on a fresh Tokio runtime.
 pub fn run() -> Result<(), Box<dyn Error>> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()

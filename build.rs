@@ -23,8 +23,6 @@ struct RawSection {
 
 #[derive(serde::Deserialize)]
 struct RawProfile {
-    name: String,
-    email: String,
     eyebrow: String,
     description: String,
     about: String,
@@ -84,15 +82,17 @@ fn main() {
         let (text, marks) = text::emphasis(section.text.trim());
         let mut linked = String::from("&[");
         for (word, occurrence) in marks {
-            // A marked word links to the destination of that name.
-            if let Some(link) = profile.link.iter().find(|link| link.label == word) {
-                let url = link.url.trim();
-                write!(
-                    linked,
-                    "Mark {{ word: {word:?}, occurrence: {occurrence}, url: {url:?} }},"
-                )
-                .unwrap();
-            }
+            let link = profile
+                .link
+                .iter()
+                .find(|link| link.label.trim() == word)
+                .unwrap_or_else(|| panic!("content/profile.toml: no destination for *{word}*"));
+            let url = link.url.trim();
+            write!(
+                linked,
+                "Mark {{ word: {word:?}, occurrence: {occurrence}, url: {url:?} }},"
+            )
+            .unwrap();
         }
         linked.push(']');
         let title = section.title.trim();
@@ -120,18 +120,14 @@ fn main() {
     }
     project_list.push(']');
 
-    let about = profile.about.trim();
     let code = format!(
-        "static PROFILE: Profile = Profile {{ name: {:?}, email: {:?}, eyebrow: {:?}, \
-         description: {:?}, about: {:?}, about_terminal: {:?}, sections: {sections}, \
+        "pub static PROFILE: Profile = Profile {{ eyebrow: {:?}, \
+         description: {:?}, about: {:?}, sections: {sections}, \
          links: {}, contacts: {}, projects: {project_list} }};\n\
-         static POLYRING: Polyring = Polyring {{ hub: {:?}, previous: {:?}, next: {:?} }};\n",
-        profile.name.trim(),
-        profile.email.trim(),
-        profile.eyebrow.trim(),
-        profile.description.trim(),
-        about,
-        about.to_lowercase(),
+         pub static POLYRING: Polyring = Polyring {{ hub: {:?}, previous: {:?}, next: {:?} }};\n",
+        profile.eyebrow.trim().to_lowercase(),
+        profile.description.trim().to_lowercase(),
+        profile.about.trim().to_lowercase(),
         links(&profile.link),
         links(&profile.contact),
         ring.hub.trim(),

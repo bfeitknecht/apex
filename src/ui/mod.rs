@@ -7,8 +7,7 @@ mod portfolio;
 mod theme;
 mod visuals;
 
-use ratatui::widgets::Clear;
-use ratatui::Frame;
+use ratatui::buffer::Buffer;
 
 use crate::app::{App, View};
 
@@ -20,10 +19,8 @@ pub use portfolio::{
 };
 pub use theme::PAPER;
 
-/// Draw the current view.
-pub fn draw(frame: &mut Frame, app: &App) {
-    let area = frame.area();
-    frame.render_widget(Clear, area);
+pub fn draw(frame: &mut Buffer, app: &App) {
+    frame.reset();
     if app.help {
         help::draw(frame);
         return;

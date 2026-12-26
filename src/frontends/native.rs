@@ -12,7 +12,6 @@ use ratatui::DefaultTerminal;
 use crate::app::Command;
 use crate::{ui, App};
 
-/// Frame interval while nothing else is pending.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 /// Run the portfolio in the current terminal until the visitor quits.
@@ -33,43 +32,35 @@ fn event_loop(terminal: &mut DefaultTerminal) -> io::Result<()> {
     loop {
         let size = terminal.size()?;
         app.resize(size.width, size.height);
-        // Half blocks give the terminal two vertical pixels per cell.
-        app.lichen
-            .resize(size.width as usize, size.height as usize * 2);
-
-        let elapsed = last_tick.elapsed().as_millis() as u64;
-        if elapsed > 0 {
-            app.tick(elapsed);
-            last_tick = Instant::now();
+        if app.view == crate::View::Lichen {
+            app.lichen
+                .resize(size.width as usize, size.height as usize * 2);
         }
-        terminal.draw(|frame| ui::draw(frame, &app))?;
-
-        if !event::poll(POLL_INTERVAL)? {
+        app.tick(last_tick.elapsed().as_millis() as u64);
+        last_tick = Instant::now();
+        terminal.draw(|frame| ui::draw(frame.buffer_mut(), &app))?;
+        // Block on input unless the colony needs a clock.
+        let animated = app.view == crate::View::Lichen && !app.lichen.pacer.paused();
+        if animated && !event::poll(POLL_INTERVAL)? {
             continue;
         }
-        match event::read()? {
+        let event = event::read()?;
+        if !animated {
+            last_tick = Instant::now();
+        }
+        match event {
             Event::Key(key) if key.kind == KeyEventKind::Press => {
                 if key.code == KeyCode::Char('q') {
                     return Ok(());
                 }
-                apply_key(&mut app, key.code);
+                if let Some(command) = decode(key.code) {
+                    app.apply(command);
+                }
             }
             Event::Mouse(mouse) => apply_mouse(&mut app, mouse),
             _ => {}
         }
     }
-}
-
-fn apply_key(app: &mut App, code: KeyCode) {
-    app.clear_hover();
-    let Some(command) = decode(code) else {
-        return;
-    };
-    if matches!(command, Command::PageUp | Command::PageDown) {
-        app.unfocus_nav();
-    }
-    // A terminal shows the URL next to the link and does not open it.
-    let _ = app.apply(command);
 }
 
 fn decode(code: KeyCode) -> Option<Command> {

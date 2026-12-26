@@ -1,8 +1,6 @@
-//! The help box.
-
+use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
-use ratatui::widgets::{Block, Clear};
-use ratatui::Frame;
+use ratatui::widgets::{Block, Widget};
 
 use super::theme::{put, MUTED, WHITE};
 
@@ -57,22 +55,19 @@ fn layout(area: Rect, text_column: usize) -> Rect {
     let lines = (3 + GROUPS.len() * 2 + rows().count()).min(area.height as usize) as u16;
     Rect {
         x: (area.width - columns) / 2,
-        y: (area.height - lines).saturating_sub(1) / 2 + 1,
+        y: (area.height - lines).div_ceil(2),
         width: columns,
         height: lines,
     }
 }
 
-pub(super) fn draw(frame: &mut Frame) {
+pub(super) fn draw(frame: &mut Buffer) {
     let text_column = rows().map(|(label, _)| width(label)).max().unwrap_or(0) + GAP;
-    let area = layout(frame.area(), text_column);
-    frame.render_widget(Clear, area);
-    frame.render_widget(
-        Block::bordered()
-            .title(TITLE)
-            .title_alignment(Alignment::Center),
-        area,
-    );
+    let area = layout(frame.area, text_column);
+    Block::bordered()
+        .title(TITLE)
+        .title_alignment(Alignment::Center)
+        .render(area, frame);
 
     let x = area.x as usize + 2;
     let top = area.y as usize + 2;

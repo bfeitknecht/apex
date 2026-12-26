@@ -1,5 +1,3 @@
-//! The layout of the portfolio page.
-
 use std::ops::Range;
 
 use super::footer;
@@ -9,9 +7,8 @@ use crate::text::{word_columns, wrap_lines};
 /// Sections before the ones from `content`: about, projects, contact.
 pub const FIXED_SECTIONS: usize = 3;
 
-/// The number of sections. The index after the last one opens the hidden menu.
 pub fn section_count() -> usize {
-    FIXED_SECTIONS + content::profile().sections.len()
+    FIXED_SECTIONS + content::PROFILE.sections.len()
 }
 
 /// First screen row of the page.
@@ -20,7 +17,6 @@ pub const BODY_Y: usize = 4;
 pub const BODY_X: usize = 8;
 pub const FOOTER_X: usize = 7;
 
-/// What a link opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinkTarget {
     Url(&'static str),
@@ -57,7 +53,6 @@ pub struct PageRow {
 }
 
 impl PageRow {
-    /// The characters in the columns `start..end`.
     pub fn slice(&self, start: usize, end: usize) -> String {
         self.text.chars().skip(start).take(end - start).collect()
     }
@@ -72,12 +67,10 @@ pub struct PortfolioPage {
     pub footer_start: usize,
     /// Columns of the `+` marks in the divider.
     pub footer_marks: Vec<usize>,
-    /// Visible rows.
     pub viewport: usize,
 }
 
 impl PortfolioPage {
-    /// Screen column where `row` starts.
     pub fn row_x(&self, row: usize) -> usize {
         if row > self.footer_start {
             FOOTER_X
@@ -90,7 +83,6 @@ impl PortfolioPage {
         self.rows.len().saturating_sub(self.viewport)
     }
 
-    /// The section in view at `scroll`.
     pub fn active(&self, scroll: usize) -> usize {
         self.offsets
             .iter()
@@ -109,7 +101,6 @@ impl PortfolioPage {
         scroll..end.min(scroll + self.viewport + extra)
     }
 
-    /// The link at a screen position.
     pub fn link_at(&self, scroll: usize, x: usize, y: usize) -> Option<usize> {
         let row = scroll + y.checked_sub(BODY_Y)?;
         if row >= self.footer_start && scroll != self.max_scroll() {
@@ -122,11 +113,13 @@ impl PortfolioPage {
     }
 }
 
-/// Lay out the page for a terminal of `width` by `height`.
 pub fn portfolio_page(width: usize, height: usize) -> PortfolioPage {
-    let profile = content::profile();
+    let profile = &content::PROFILE;
     let viewport = height.saturating_sub(BODY_Y).max(1);
-    let mut page = Builder::new(width.saturating_sub(12).max(1));
+    let mut page = Builder {
+        width: width.saturating_sub(BODY_X + 4).max(1),
+        ..Builder::default()
+    };
     let mut offsets = vec![
         page.section(|page| about(page, profile)),
         page.section(|page| projects(page, profile)),
@@ -138,7 +131,9 @@ pub fn portfolio_page(width: usize, height: usize) -> PortfolioPage {
     // Every section can scroll to the top, even on a tall screen.
     let last = offsets.last().copied().unwrap_or_default();
     let body = (last + viewport).saturating_sub(footer::ROWS);
-    page.pad_to(body);
+    while page.rows.len() < body {
+        page.blank();
+    }
     let (footer_start, footer_marks) = page.footer();
     PortfolioPage {
         rows: page.rows,
@@ -152,12 +147,10 @@ pub fn portfolio_page(width: usize, height: usize) -> PortfolioPage {
 
 fn about(page: &mut Builder, profile: &Profile) {
     page.heading("= 0xbf.ch");
-    page.paragraph(&profile.description.to_lowercase());
+    page.paragraph(profile.description);
     page.blank();
-    page.heading(&format!("== {}!", profile.eyebrow.to_lowercase()));
-    if !profile.about_terminal.is_empty() {
-        page.paragraph(profile.about_terminal);
-    }
+    page.heading(&format!("== {}!", profile.eyebrow));
+    page.paragraph(profile.about);
 }
 
 fn projects(page: &mut Builder, profile: &Profile) {
@@ -168,7 +161,7 @@ fn projects(page: &mut Builder, profile: &Profile) {
             summary => format!(" - {summary}"),
         };
         let number = format!("#{:02}  ", index + 1);
-        let indent = " ".repeat(5);
+        let indent = " ".repeat(number.len());
         let text = format!("{}{summary} \\", project.name);
         let name = (number.len(), number.len() + project.name.chars().count());
         for (line, part) in page.wrap(&text, number.len()).into_iter().enumerate() {
@@ -197,7 +190,8 @@ fn prose(page: &mut Builder, section: &Section) {
         for (mark, seen) in section.links.iter().zip(&mut seen) {
             for start in word_columns(&line, mark.word) {
                 if *seen == mark.occurrence {
-                    page.link(start, start + mark.word.chars().count(), mark.url);
+                    let end = start + mark.word.chars().count();
+                    page.link(start, end, mark.url, (start, end));
                 }
                 *seen += 1;
             }
@@ -206,7 +200,8 @@ fn prose(page: &mut Builder, section: &Section) {
     }
 }
 
-/// Collects rows from top to bottom. A link belongs to the row that follows it.
+/// A link belongs to the next row.
+#[derive(Default)]
 struct Builder {
     width: usize,
     rows: Vec<PageRow>,
@@ -214,15 +209,6 @@ struct Builder {
 }
 
 impl Builder {
-    fn new(width: usize) -> Self {
-        Self {
-            width,
-            rows: Vec::new(),
-            links: Vec::new(),
-        }
-    }
-
-    /// Add a section after two blank rows. Returns its first row.
     fn section(&mut self, build: impl FnOnce(&mut Self)) -> usize {
         if !self.rows.is_empty() {
             self.blank();
@@ -233,12 +219,11 @@ impl Builder {
         start
     }
 
-    fn push(&mut self, text: String, heading: bool) {
-        self.rows.push(PageRow { text, heading });
-    }
-
     fn row(&mut self, text: String) {
-        self.push(text, false);
+        self.rows.push(PageRow {
+            text,
+            heading: false,
+        });
     }
 
     fn blank(&mut self) {
@@ -246,12 +231,15 @@ impl Builder {
     }
 
     fn heading(&mut self, text: &str) {
-        self.push(text.to_string(), true);
+        self.rows.push(PageRow {
+            text: text.to_string(),
+            heading: true,
+        });
         self.blank();
     }
 
     fn wrap(&self, text: &str, indent: usize) -> Vec<String> {
-        wrap_lines(text, self.width.saturating_sub(indent).max(1))
+        wrap_lines(text, self.width.saturating_sub(indent))
     }
 
     fn paragraph(&mut self, text: &str) {
@@ -260,40 +248,23 @@ impl Builder {
         }
     }
 
-    /// Add a link to the next row, unless it has no URL.
-    fn link(&mut self, start: usize, end: usize, url: &'static str) {
+    fn link(&mut self, start: usize, end: usize, url: &'static str, italic: (usize, usize)) {
         if !url.is_empty() {
             self.links.push(PageLink {
                 row: self.rows.len(),
                 start,
                 end,
                 target: LinkTarget::Url(url),
-                italic: (start, end),
+                italic,
             });
         }
     }
 
-    /// Add a row that is a link over its whole width.
     fn link_row(&mut self, text: String, url: &'static str, italic: (usize, usize)) {
-        self.link(0, text.chars().count(), url);
-        if let Some(link) = self
-            .links
-            .last_mut()
-            .filter(|link| link.row == self.rows.len())
-        {
-            link.italic = italic;
-        }
+        self.link(0, text.chars().count(), url, italic);
         self.row(text);
     }
 
-    fn pad_to(&mut self, rows: usize) {
-        while self.rows.len() < rows {
-            self.blank();
-        }
-    }
-
-    /// Add the divider, the footer line and the empty last row. Returns the row
-    /// of the divider and the columns of its marks.
     fn footer(&mut self) -> (usize, Vec<usize>) {
         let footer = footer::fit(self.width);
         let start = self.rows.len();

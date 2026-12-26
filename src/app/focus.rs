@@ -2,13 +2,13 @@
 
 use super::{App, View};
 use crate::content;
-use crate::ui::{self, PortfolioPage};
+use crate::ui;
 
 /// The item that Enter activates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Focus {
     Logo,
-    /// Index into `content::profile().links`.
+    /// Index into `PROFILE.links`.
     Destination(usize),
     /// Index into `PortfolioPage::links`.
     Link(usize),
@@ -45,23 +45,22 @@ impl Focus {
 }
 
 impl App {
-    /// Move the focus along the Tab ring.
     pub fn focus_link(&mut self, reverse: bool) {
         self.clear_hover();
         if self.help || !matches!(self.view, View::Portfolio(_)) {
             return;
         }
-        let page = self.page();
-        let destinations = content::profile().links.len();
-        let next = Focus::step(self.focus, reverse, destinations, page.links.len());
+        let destinations = content::PROFILE.links.len();
+        let next = Focus::step(self.focus, reverse, destinations, self.page.links.len());
         if let Focus::Link(index) = next {
-            self.reveal(&page, page.links[index].row);
+            self.reveal(self.page.links[index].row);
         }
         self.focus = Some(next);
     }
 
     /// Scroll as little as possible to show `row`.
-    fn reveal(&mut self, page: &PortfolioPage, row: usize) {
+    pub(super) fn reveal(&mut self, row: usize) {
+        let page = &self.page;
         let requested = if row >= page.footer_start {
             page.max_scroll()
         } else if row < self.scroll_offset {
@@ -106,7 +105,7 @@ impl App {
         if self.help || !matches!(self.view, View::Portfolio(_)) {
             return None;
         }
-        let target = self.page().links.get(index)?.target;
+        let target = self.page.links.get(index)?.target;
         match target {
             ui::LinkTarget::Help => {
                 self.help = true;
@@ -126,7 +125,7 @@ impl App {
 }
 
 pub(super) fn destination_url(slot: usize) -> Option<&'static str> {
-    content::profile().links.get(slot).map(|link| link.url)
+    content::PROFILE.links.get(slot).map(|link| link.url)
 }
 
 #[cfg(test)]

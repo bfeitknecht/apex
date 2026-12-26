@@ -1,5 +1,3 @@
-//! Navigation, input and animation tests for the shared application state.
-
 use super::*;
 use crate::{content, ui};
 
@@ -23,6 +21,20 @@ fn scrolling_sections_and_footer() {
         app.navigate(2);
         assert_eq!(app.scroll_offset, 2);
     }
+}
+
+#[test]
+fn page_keys_and_letters_move_half_the_body() {
+    let mut app = App::new();
+    app.resize(80, 24);
+    app.apply(Command::PageDown);
+    assert_eq!(app.scroll_offset, 10);
+    app.apply(Command::Key('u'));
+    assert_eq!(app.scroll_offset, 0);
+    app.apply(Command::Key('d'));
+    assert_eq!(app.scroll_offset, 10);
+    app.apply(Command::PageUp);
+    assert_eq!(app.scroll_offset, 0);
 }
 
 #[test]
@@ -70,14 +82,14 @@ fn mouse_navigation_and_links() {
 fn external_navigation_is_clickable_and_keyboard_focusable() {
     let mut app = App::new();
     app.resize(100, 24);
-    for (index, link) in content::profile().links.iter().enumerate() {
+    for (index, link) in content::PROFILE.links.iter().enumerate() {
         let x = ui::nav_entries(100, 0)[index + 3].start;
         assert_eq!(app.click(x, 1), Some(link.url));
         assert_eq!(app.focus, None, "a click leaves no lit link behind");
     }
     app.select_section(0);
     app.focus_link(false); // logo
-    for link in content::profile().links {
+    for link in content::PROFILE.links {
         app.focus_link(false);
         assert_eq!(app.activate(), Some(link.url));
     }
@@ -132,12 +144,9 @@ fn clicks_on_the_logo_only_go_to_the_top() {
     assert_eq!(app.view, View::Portfolio(0), "a click leaves the colony");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn footer_documents_open_inside_the_terminal_and_return() {
-    #[cfg(target_arch = "wasm32")]
-    return;
-
-    #[cfg(not(target_arch = "wasm32"))]
     for (width, height) in [(100, 24), (32, 16)] {
         let mut app = App::new();
         app.resize(width, height);
@@ -212,9 +221,18 @@ fn a_resize_with_a_focused_link_keeps_tab_working() {
     app.resize(20, 24);
     app.focus_link(true);
     app.resize(120, 24);
+    assert_eq!(app.scroll_offset, app.page.max_scroll());
+    assert_eq!(app.focus, Some(Focus::Link(app.page.links.len() - 1)));
     app.focus_link(true);
+    assert_eq!(app.activate(), Some(content::STATIC_URL));
     app.focus_link(false);
-    assert!(app.focus.is_some());
+    app.activate();
+    assert!(app.help);
+    app.apply(Command::SectionNext);
+    assert!(app.help);
+    app.back();
+    app.resize(24, 20);
+    assert_eq!(app.scroll_offset, app.page.max_scroll());
 }
 
 /// The bytes that a crossterm terminal (native, or SSH) receives for one frame.
@@ -232,7 +250,9 @@ fn terminal_bytes(app: &App, width: u16, height: u16) -> String {
             },
         )
         .unwrap();
-        terminal.draw(|frame| ui::draw(frame, app)).unwrap();
+        terminal
+            .draw(|frame| ui::draw(frame.buffer_mut(), app))
+            .unwrap();
     }
     String::from_utf8(output).unwrap()
 }
@@ -249,7 +269,7 @@ fn terminal_links_are_osc8_hyperlinks() {
 
     // The top bar: the destinations after the three sections.
     let top = terminal_bytes(&app, width, height);
-    for link in content::profile().links {
+    for link in content::PROFILE.links {
         let url = content::absolute(link.url);
         assert!(
             top.contains(&osc8(
@@ -267,7 +287,7 @@ fn terminal_links_are_osc8_hyperlinks() {
     // The contact rows. The ` \` marker stays outside the link.
     app.select_section(2);
     let contact = terminal_bytes(&app, width, height);
-    for row in content::profile()
+    for row in content::PROFILE
         .contacts
         .iter()
         .filter(|c| !c.url.is_empty())
@@ -347,13 +367,15 @@ fn italic_marks_names_and_linked_words() {
     use ratatui::{backend::TestBackend, style::Modifier, Terminal};
 
     let (width, height) = (120u16, 40u16);
-    let page = ui::portfolio_page(width as usize, height as usize);
     let italic_text = |section: usize| -> Vec<String> {
         let mut app = App::new();
         app.resize(width, height);
         app.select_section(section);
+        // The backend applies ForcedWidth to OSC 8 runs.
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        terminal.draw(|frame| ui::draw(frame, &app)).unwrap();
+        terminal
+            .draw(|frame| ui::draw(frame.buffer_mut(), &app))
+            .unwrap();
         let buffer = terminal.backend().buffer();
         (0..height)
             .map(|y| {
@@ -366,19 +388,18 @@ fn italic_marks_names_and_linked_words() {
             .collect()
     };
     let projects = italic_text(1);
-    let names: Vec<&str> = content::profile().projects.iter().map(|p| p.name).collect();
+    let names: Vec<&str> = content::PROFILE.projects.iter().map(|p| p.name).collect();
     assert_eq!(projects[..names.len()], names[..], "only the names");
-    let contacts: Vec<&str> = content::profile()
+    let contacts: Vec<&str> = content::PROFILE
         .contacts
         .iter()
         .filter(|c| !c.url.is_empty())
         .map(|c| c.label)
         .collect();
     assert!(italic_text(2).starts_with(&contacts.iter().map(|c| c.to_string()).collect::<Vec<_>>()));
-    let last = page.offsets.len() - 1;
-    for (index, section) in content::profile().sections.iter().enumerate() {
+    for (index, section) in content::PROFILE.sections.iter().enumerate() {
         let words = italic_text(ui::FIXED_SECTIONS + index);
         let word = section.links[0].word.to_string();
-        assert!(words.contains(&word) || index < last, "{}", section.title);
+        assert!(words.contains(&word), "{}", section.title);
     }
 }

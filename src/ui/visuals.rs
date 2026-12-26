@@ -1,13 +1,11 @@
-//! Cells of the lichen colony.
-
+use ratatui::buffer::Buffer;
 use ratatui::style::Color;
-use ratatui::Frame;
 
 use crate::visuals::Lichen;
 
 /// The colony as half blocks: two vertically stacked pixels per character cell.
-pub(super) fn draw_lichen(frame: &mut Frame, lichen: &Lichen) {
-    let area = frame.area();
+pub(super) fn draw_lichen(buffer: &mut Buffer, lichen: &Lichen) {
+    let area = buffer.area;
     let (width, height) = (area.width as usize, area.height as usize);
     let (grid_width, grid_height) = lichen.size();
     let factor = 1usize << lichen.pixelation();
@@ -15,7 +13,6 @@ pub(super) fn draw_lichen(frame: &mut Frame, lichen: &Lichen) {
     let pooled = lichen.pooled();
     let pooled_width = grid_width.div_ceil(factor);
 
-    let buffer = frame.buffer_mut();
     for y in 0..height {
         for x in 0..width {
             let column = (x * grid_width / width.max(1)) / factor;

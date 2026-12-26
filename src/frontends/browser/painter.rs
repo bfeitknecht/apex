@@ -1,10 +1,4 @@
-//! Paints a Ratatui buffer on a Canvas 2D: one glyph per cell.
-//!
-//! Colours and styles follow the old WebGL renderer: `Reset` is white on
-//! black, `REVERSED` swaps the two, and the underline lies at 0.9 of the cell.
-//! The light scheme inverts every colour here, except in the cells of the
-//! logo (`PAPER`). A CSS filter would do the
-//! same, but WebKit can draw a filtered canvas at a lower resolution.
+//! Invert colours here. WebKit can lower the resolution of a filtered canvas.
 
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
@@ -13,13 +7,8 @@ use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use crate::ui::PAPER;
 
-/// The font of the grid, in the syntax of `FontFaceSet.load`.
-pub const FONT: &str = "16px \"Commit Mono\"";
-
-/// The font size in CSS pixels at zoom 1.
 pub const BASE_FONT: f64 = 16.0;
 
-/// The font of the grid at `size` CSS pixels, in the syntax of `context.font`.
 fn family(size: f64) -> String {
     format!("{size}px \"Commit Mono\", monospace")
 }
@@ -62,19 +51,16 @@ pub struct Painter {
     canvas: HtmlCanvasElement,
     context: CanvasRenderingContext2d,
     metrics: Metrics,
-    /// What the canvas shows now. An equal frame is not painted again.
-    painted: Option<(Buffer, f64, bool, bool)>,
 }
 
 impl Painter {
     pub fn new(canvas: HtmlCanvasElement, font: f64) -> Option<Self> {
         let context: CanvasRenderingContext2d = canvas.get_context("2d").ok()??.dyn_into().ok()?;
-        let metrics = measure(&context, font);
+        let metrics = measure(font);
         Some(Self {
             canvas,
             context,
             metrics,
-            painted: None,
         })
     }
 
@@ -82,24 +68,11 @@ impl Painter {
         self.metrics
     }
 
-    /// Measure the cell again, for the current device pixel ratio and `font`.
     pub fn measure(&mut self, font: f64) {
-        self.metrics = measure(&self.context, font);
-        self.painted = None;
+        self.metrics = measure(font);
     }
 
-    /// Paint `buffer` over the viewport. Rows from `split` on move up by
-    /// `offset` pixels. `blank` paints only the background. `light` inverts
-    /// the colours.
-    pub fn paint(
-        &mut self,
-        buffer: &Buffer,
-        viewport: (f64, f64),
-        split: u16,
-        offset: f64,
-        blank: bool,
-        light: bool,
-    ) {
+    pub fn paint(&self, buffer: &Buffer, viewport: (f64, f64), offset: f64, light: bool) {
         let ratio = self.metrics.ratio;
         let (width, height) = (
             (viewport.0 * ratio).round() as u32,
@@ -109,19 +82,6 @@ impl Painter {
             // A new size clears the canvas and its state.
             self.canvas.set_width(width);
             self.canvas.set_height(height);
-            self.painted = None;
-        }
-        if self
-            .painted
-            .as_ref()
-            .is_some_and(|(last, last_offset, last_blank, last_light)| {
-                last == buffer
-                    && *last_offset == offset
-                    && *last_blank == blank
-                    && *last_light == light
-            })
-        {
-            return;
         }
 
         let context = &self.context;
@@ -134,19 +94,17 @@ impl Painter {
         };
         pen.fill(context, BLACK);
         context.fill_rect(0.0, 0.0, viewport.0, viewport.1);
-        if !blank {
-            for row in split..buffer.area.height {
-                self.row(&mut pen, buffer, row, row as f64 * cell - offset);
-            }
-            // The header covers the body rows that move under it.
-            let top = f64::from(split.min(buffer.area.height)) * cell;
-            pen.fill(context, BLACK);
-            context.fill_rect(0.0, 0.0, viewport.0, top);
-            for row in 0..split.min(buffer.area.height) {
-                self.row(&mut pen, buffer, row, row as f64 * cell);
-            }
+        let split = crate::ui::BODY_Y as u16;
+        for row in split..buffer.area.height {
+            self.row(&mut pen, buffer, row, row as f64 * cell - offset);
         }
-        self.painted = Some((buffer.clone(), offset, blank, light));
+        // The header covers the body rows that move under it.
+        let top = f64::from(split.min(buffer.area.height)) * cell;
+        pen.fill(context, BLACK);
+        context.fill_rect(0.0, 0.0, viewport.0, top);
+        for row in 0..split.min(buffer.area.height) {
+            self.row(&mut pen, buffer, row, row as f64 * cell);
+        }
     }
 
     fn row(&self, pen: &mut Pen, buffer: &Buffer, row: u16, top: f64) {
@@ -232,8 +190,6 @@ impl Pen {
     }
 }
 
-/// The colours of the old renderer. The interface uses only RGB, black and
-/// reset; the named colours keep their usual values.
 fn rgb(color: Color, reset: u32) -> u32 {
     match color {
         Color::Reset => reset,
@@ -258,9 +214,8 @@ fn rgb(color: Color, reset: u32) -> u32 {
     }
 }
 
-/// The cell is the pixel box of a drawn `█`, as in the old renderer: text
-/// metrics include the line gap, so the rows would part.
-fn measure(context: &CanvasRenderingContext2d, font: f64) -> Metrics {
+/// Measure a solid block. Font metrics include a gap between rows.
+fn measure(font: f64) -> Metrics {
     let ratio = ratio();
     let scale = font / BASE_FONT;
     let fallback = Metrics {
@@ -310,7 +265,6 @@ fn measure(context: &CanvasRenderingContext2d, font: f64) -> Metrics {
     if right < left || bottom < top {
         return fallback;
     }
-    context.set_font(&family(font));
     Metrics {
         width: (right - left + 1) as f64 / ratio,
         height: (bottom - top + 1) as f64 / ratio,

@@ -7,6 +7,7 @@ use crate::content::{self, Document};
 /// Divider, footer line, empty last row.
 pub(super) const ROWS: usize = 3;
 
+#[derive(Default)]
 pub(super) struct Footer {
     pub text: String,
     /// `row` is 0.
@@ -47,19 +48,20 @@ const TIERS: [Tier; 3] = [
 
 /// The first tier that fits `width`, or the last one.
 pub(super) fn fit(width: usize) -> Footer {
-    let mut tiers = TIERS.iter().map(build).peekable();
-    loop {
-        let footer = tiers.next().expect("TIERS is not empty");
-        if footer.text.chars().count() <= width || tiers.peek().is_none() {
+    let [full, short, compact] = &TIERS;
+    for tier in [full, short] {
+        let footer = build(tier);
+        if footer.text.chars().count() <= width {
             return footer;
         }
     }
+    build(compact)
 }
 
 fn build(tier: &Tier) -> Footer {
-    let ring = content::polyring();
+    let ring = &content::POLYRING;
     let (before, me, after) = tier.me;
-    let mut line = Line::default();
+    let mut line = Footer::default();
     line.link(tier.age, LinkTarget::Document(Document::Age));
     line.end_segment();
     line.link(tier.pgp, LinkTarget::Document(Document::Pgp));
@@ -78,20 +80,11 @@ fn build(tier: &Tier) -> Footer {
     line.link("</>", LinkTarget::Url(content::STATIC_URL));
     line.end_segment();
     line.link("?!", LinkTarget::Help);
-    line.end_segment();
-    Footer {
-        text: line.text.trim_end().to_string(),
-        links: line.links,
-    }
+    line.text(" |");
+    line
 }
 
-#[derive(Default)]
-struct Line {
-    text: String,
-    links: Vec<PageLink>,
-}
-
-impl Line {
+impl Footer {
     fn text(&mut self, text: &str) {
         self.text.push_str(text);
     }

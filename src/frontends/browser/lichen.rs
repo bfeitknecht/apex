@@ -31,7 +31,16 @@ impl LichenSurface {
         }
     }
 
-    /// Paint one frame. One colony cell is `cell` CSS pixels, times the zoom.
+    // Limit the simulation to about 500,000 cells on large displays.
+    pub fn resize(&self, lichen: &mut Lichen, (width, height): (f64, f64)) -> usize {
+        let cell = (width * height / 500_000.0).sqrt().ceil().max(2.0);
+        lichen.resize(
+            (width / cell).ceil() as usize,
+            (height / cell).ceil() as usize,
+        );
+        cell as usize
+    }
+
     pub fn paint(&self, lichen: &Lichen, cell: usize) {
         let Some((canvas, context)) = &self.canvas else {
             return;

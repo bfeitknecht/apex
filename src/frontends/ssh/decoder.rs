@@ -76,9 +76,7 @@ fn token(bytes: &[u8], flush: bool) -> Token {
         Some(b'[' | b'O') => {
             let body = &bytes[2..];
             match body.iter().position(|byte| (0x40..=0x7e).contains(byte)) {
-                // Sequences with parameters, such as a modified arrow, do nothing.
-                Some(0) => Token::Complete(3, cursor_key(body[0])),
-                Some(end) => Token::Complete(end + 3, None),
+                Some(end) => Token::Complete(end + 3, cursor_key(&body[..=end])),
                 None if flush => Token::Complete(bytes.len(), None),
                 None => Token::Partial,
             }
@@ -87,13 +85,17 @@ fn token(bytes: &[u8], flush: bool) -> Token {
     }
 }
 
-fn cursor_key(byte: u8) -> Option<Action> {
-    let command = match byte {
-        b'A' => Command::LineUp,
-        b'B' => Command::LineDown,
-        b'C' => Command::SectionNext,
-        b'D' => Command::SectionPrevious,
-        b'Z' => Command::FocusPrevious,
+fn cursor_key(sequence: &[u8]) -> Option<Action> {
+    let command = match sequence {
+        b"A" => Command::LineUp,
+        b"B" => Command::LineDown,
+        b"C" => Command::SectionNext,
+        b"D" => Command::SectionPrevious,
+        b"Z" => Command::FocusPrevious,
+        b"H" | b"1~" | b"7~" => Command::Top,
+        b"F" | b"4~" | b"8~" => Command::Bottom,
+        b"5~" => Command::PageUp,
+        b"6~" => Command::PageDown,
         _ => return None,
     };
     Some(Action::Run(command))
@@ -163,10 +165,23 @@ mod tests {
     #[test]
     fn modified_and_unknown_sequences_do_nothing() {
         let mut decoder = Decoder::default();
-        assert!(decoder
-            .feed(b"\x1b[1;5C\x1b[5~\x1b[H\x1b[200~\x00\xc3\xa9")
-            .is_empty());
+        assert!(decoder.feed(b"\x1b[1;5C\x1b[200~\x00\xc3\xa9").is_empty());
         assert!(!decoder.is_waiting());
+    }
+
+    #[test]
+    fn page_keys_can_span_packets() {
+        let mut decoder = Decoder::default();
+        assert!(decoder.feed(b"\x1b[5").is_empty());
+        assert_eq!(
+            decoder.feed(b"~\x1b[6~\x1bOH\x1b[4~"),
+            run(&[
+                Command::PageUp,
+                Command::PageDown,
+                Command::Top,
+                Command::Bottom
+            ])
+        );
     }
 
     #[test]

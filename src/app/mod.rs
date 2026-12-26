@@ -1,9 +1,3 @@
-//! Application state: the current view, scrolling, focus and animation.
-//!
-//! An [`App`] knows nothing about terminals or pixels. A frontend decodes its
-//! input into [`Command`]s and pointer calls, calls [`App::tick`] once per
-//! frame and draws with [`crate::ui::draw`].
-
 mod focus;
 mod input;
 mod pointer;
@@ -19,21 +13,19 @@ pub use focus::Focus;
 pub use input::Command;
 pub use pointer::Target;
 
-/// Screens the application can show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     /// The portfolio, with the index of the section in view.
     Portfolio(usize),
-    /// The hidden lichen colony: Enter three times on the logo.
     Lichen,
-    /// A footer document, read inside the terminal.
     Document(Document),
 }
 
 pub struct App {
     pub view: View,
-    pub width: usize,
-    pub height: usize,
+    width: usize,
+    height: usize,
+    page: ui::PortfolioPage,
     pub help: bool,
 
     pub scroll_offset: usize,
@@ -46,7 +38,6 @@ pub struct App {
     pending_g: bool,
 
     pub lichen: Lichen,
-    seed: fn() -> u64,
 }
 
 impl Default for App {
@@ -55,7 +46,6 @@ impl Default for App {
     }
 }
 
-/// A seed from the wall clock (and the browser's random source).
 fn seed() -> u64 {
     #[cfg(target_arch = "wasm32")]
     {
@@ -71,15 +61,12 @@ fn seed() -> u64 {
 
 impl App {
     pub fn new() -> Self {
-        Self::with_seed(seed)
-    }
-
-    /// An app whose colony draws its seeds from `seed`.
-    pub fn with_seed(seed: fn() -> u64) -> Self {
+        let (width, height) = (80, 24);
         Self {
             view: View::Portfolio(0),
-            width: 80,
-            height: 24,
+            width,
+            height,
+            page: ui::portfolio_page(width, height),
             help: false,
             scroll_offset: 0,
             document_scroll: 0,
@@ -88,16 +75,30 @@ impl App {
             logo_presses: 0,
             pending_g: false,
             lichen: Lichen::new(seed()),
-            seed,
         }
     }
 
-    /// Record the terminal size and keep the scroll position valid.
     pub fn resize(&mut self, width: u16, height: u16) {
-        self.width = width as usize;
-        self.height = height as usize;
+        let (width, height) = (width as usize, height as usize);
+        if (width, height) == (self.width, self.height) {
+            return;
+        }
+        self.width = width;
+        self.height = height;
+        // Wrapping can change the number of rows that belong to one link.
+        let page = ui::portfolio_page(width, height);
+        if let Some(Focus::Link(index)) = self.focus {
+            self.focus = self
+                .page
+                .links
+                .get(index)
+                .and_then(|old| page.links.iter().position(|link| link.target == old.target))
+                .map(Focus::Link);
+        }
+        self.page = page;
+        self.clear_hover();
         match self.view {
-            View::Portfolio(_) => self.set_scroll(self.scroll_offset),
+            View::Portfolio(_) => self.restore_portfolio(),
             View::Document(document) => {
                 let max = self.document_max_scroll(document);
                 self.document_scroll = self.document_scroll.min(max);
@@ -115,8 +116,8 @@ impl App {
         self.lichen.advance(elapsed_ms)
     }
 
-    fn page(&self) -> ui::PortfolioPage {
-        ui::portfolio_page(self.width, self.height)
+    pub(crate) fn page(&self) -> &ui::PortfolioPage {
+        &self.page
     }
 
     fn document_max_scroll(&self, document: Document) -> usize {
@@ -127,36 +128,38 @@ impl App {
     pub fn nav_index(&self) -> usize {
         match self.view {
             View::Portfolio(index) => index,
-            View::Document(_) => self.page().active(self.scroll_offset),
+            View::Document(_) => self.page.active(self.scroll_offset),
             View::Lichen => ui::section_count(),
         }
     }
 
-    /// Scroll the portfolio to `requested`, clamped to the page.
     fn set_scroll(&mut self, requested: usize) {
-        let page = self.page();
-        self.scroll_offset = requested.min(page.max_scroll());
-        self.view = View::Portfolio(page.active(self.scroll_offset));
+        self.scroll_offset = requested.min(self.page.max_scroll());
+        self.view = View::Portfolio(self.page.active(self.scroll_offset));
     }
 
-    /// Jump to a portfolio section.
+    fn restore_portfolio(&mut self) {
+        self.set_scroll(self.scroll_offset);
+        if let Some(Focus::Link(index)) = self.focus {
+            self.reveal(self.page.links[index].row);
+        }
+    }
+
     pub fn select_section(&mut self, index: usize) {
         self.help = false;
         self.pending_g = false;
         self.focus = None;
         self.clear_link_hover();
-        if let Some(&offset) = self.page().offsets.get(index) {
+        if let Some(&offset) = self.page.offsets.get(index) {
             self.set_scroll(offset);
         }
     }
 
-    /// Left and right: the previous or next section.
     pub fn change_section(&mut self, delta: i32) {
         self.clear_hover();
         self.select_section(shift(self.nav_index(), delta, ui::section_count() - 1));
     }
 
-    /// Up and down: scroll, or zoom the colony.
     pub fn navigate(&mut self, delta: i32) {
         if self.help {
             return;
@@ -165,7 +168,7 @@ impl App {
             View::Portfolio(_) => {
                 self.unfocus_link();
                 self.clear_link_hover();
-                self.set_scroll(shift(self.scroll_offset, delta, self.page().max_scroll()));
+                self.set_scroll(self.scroll_offset.saturating_add_signed(delta as isize));
             }
             View::Document(document) => {
                 let max = self.document_max_scroll(document);
@@ -181,12 +184,11 @@ impl App {
             self.help = false;
         } else if !matches!(self.view, View::Portfolio(_)) {
             self.clear_hover();
-            self.set_scroll(self.scroll_offset);
+            self.restore_portfolio();
         }
     }
 }
 
-/// `value + delta`, clamped to `0..=max`.
 fn shift(value: usize, delta: i32, max: usize) -> usize {
-    (value as i64 + delta as i64).clamp(0, max as i64) as usize
+    value.saturating_add_signed(delta as isize).min(max)
 }

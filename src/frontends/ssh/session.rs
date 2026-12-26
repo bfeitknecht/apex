@@ -1,7 +1,4 @@
-//! One visitor's terminal.
-
 use std::io;
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ratatui::backend::CrosstermBackend;
@@ -32,35 +29,6 @@ pub enum Input {
     Resize(Size),
 }
 
-/// Terminal bytes Ratatui renders into before they are sent to the client.
-#[derive(Clone, Default)]
-struct Output(Arc<Mutex<Vec<u8>>>);
-
-impl io::Write for Output {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0
-            .lock()
-            .map_err(|_| io::Error::other("output lock poisoned"))?
-            .extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl Output {
-    fn take(&self) -> io::Result<Vec<u8>> {
-        let mut bytes = self
-            .0
-            .lock()
-            .map_err(|_| io::Error::other("output lock poisoned"))?;
-        Ok(std::mem::take(&mut *bytes))
-    }
-}
-
-/// Drive a terminal until the visitor quits or disconnects.
 pub async fn run(
     handle: Handle,
     channel: ChannelId,
@@ -141,44 +109,36 @@ async fn send(handle: &Handle, channel: ChannelId, bytes: Vec<u8>) -> io::Result
         .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "SSH client disconnected"))
 }
 
-/// A terminal with a fixed viewport that never asks the server's tty for its size.
-fn terminal(output: &Output, size: Size) -> io::Result<Terminal<CrosstermBackend<Output>>> {
+// A fixed viewport never queries the server's tty.
+fn terminal(size: Size, bytes: Vec<u8>) -> io::Result<Terminal<CrosstermBackend<Vec<u8>>>> {
     Terminal::with_options(
-        CrosstermBackend::new(output.clone()),
+        CrosstermBackend::new(bytes),
         TerminalOptions {
             viewport: Viewport::Fixed(Rect::new(0, 0, size.0, size.1)),
         },
     )
 }
 
-/// The app and the terminal it draws into.
 struct Screen {
     app: App,
     size: Size,
-    output: Output,
-    terminal: Terminal<CrosstermBackend<Output>>,
+    terminal: Terminal<CrosstermBackend<Vec<u8>>>,
 }
 
 impl Screen {
     fn new(size: Size) -> io::Result<Self> {
-        let output = Output::default();
         Ok(Self {
             app: App::new(),
             size,
-            terminal: terminal(&output, size)?,
-            output,
+            terminal: terminal(size, Vec::new())?,
         })
     }
 
-    /// Replace the terminal with an empty one of the new size and clear the screen.
-    /// `Terminal::resize` reads the size of the server's own tty and fails without one.
-    /// The empty terminal has no previous frame, so the next render paints every cell.
+    // Rebuild to discard the old diff and avoid Terminal::resize querying the tty.
     fn resize(&mut self, size: Size) -> io::Result<()> {
+        self.terminal = terminal(size, CLEAR.to_vec())?;
         self.size = size;
-        self.terminal = terminal(&self.output, size)?;
-        // Discard the cursor bytes that the old terminal writes when it is dropped.
-        self.output.take()?;
-        io::Write::write_all(&mut self.output, CLEAR)
+        Ok(())
     }
 
     /// The bytes that bring the client's terminal up to date.
@@ -189,8 +149,9 @@ impl Screen {
             self.app.lichen.resize(width as usize, height as usize * 2);
         }
         let app = &self.app;
-        self.terminal.draw(|frame| ui::draw(frame, app))?;
-        self.output.take()
+        self.terminal
+            .draw(|frame| ui::draw(frame.buffer_mut(), app))?;
+        Ok(std::mem::take(self.terminal.backend_mut().writer_mut()))
     }
 }
 

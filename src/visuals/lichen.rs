@@ -12,14 +12,11 @@ const SPEEDS: Speeds = Speeds {
     slowest: 1056,
 };
 
-/// Generations run at most in one frame.
 const MAX_CATCH_UP: u64 = 8;
 
-/// Grid the colony starts with; it is resized to the viewport when opened.
 const DEFAULT_WIDTH: usize = 320;
 const DEFAULT_HEIGHT: usize = 200;
 
-/// Energy of a freshly seeded or newly inherited cell.
 const MAX_ENERGY: u8 = 30;
 
 /// Cells below this energy stop spreading and fade out.
@@ -28,13 +25,12 @@ const SPREAD_THRESHOLD: u8 = 23;
 /// Cell updates per generation on the default grid, scaled with the area.
 const UPDATES_PER_GENERATION: u64 = 45_000;
 
-/// One spore is added every `SEED_INTERVAL` random draws.
+/// After the first generation, each generation has a 1 in 240 chance of a new spore.
 const SEED_INTERVAL: u32 = 240;
 
 /// Display divisor. It keeps the colony dim, so it works as a background.
 const DISPLAY_DIVISOR: u16 = 39;
 
-/// A lichen colony with its own deterministic random source.
 #[derive(Debug, Clone)]
 pub struct Lichen {
     width: usize,
@@ -82,7 +78,6 @@ impl Lichen {
         generations > 0
     }
 
-    /// Current grid size in cells.
     pub fn size(&self) -> (usize, usize) {
         (self.width, self.height)
     }
@@ -139,7 +134,6 @@ impl Lichen {
         self.energy.fill(0);
     }
 
-    /// Advance the colony by one generation.
     pub fn step(&mut self) {
         self.ticks += 1;
         if self.ticks == 1 || self.next_u32().is_multiple_of(SEED_INTERVAL) {
@@ -171,20 +165,18 @@ impl Lichen {
         }
     }
 
-    /// Give an empty neighbour the maximum energy.
     fn spread(&mut self, index: usize) {
         if self.energy[index] == 0 {
             self.energy[index] = MAX_ENERGY;
         }
     }
 
-    /// Number of random cell updates in one generation.
     fn update_count(&self) -> usize {
         let area = self.energy.len() as u64;
         (UPDATES_PER_GENERATION * area / (DEFAULT_WIDTH * DEFAULT_HEIGHT) as u64) as usize
     }
 
-    /// xorshift32; the colony only needs cheap, deterministic noise.
+    /// xorshift64. The low bit in the initial seed prevents an all-zero state.
     fn next_u32(&mut self) -> u32 {
         self.rng ^= self.rng << 13;
         self.rng ^= self.rng >> 7;

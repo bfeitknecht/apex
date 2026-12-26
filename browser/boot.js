@@ -1,73 +1,46 @@
-// Replaces the static version with the dynamic one. static/site.typ inlines
-// this script into the static HTML, so it starts without a request.
-// `?static` keeps the static version. `?verbose` logs to the console.
-(function () {
-  "use strict";
+// static/site.typ puts this script after the static page.
+(async () => {
+  const query = new URLSearchParams(location.search);
+  if (query.has("static") || !window.WebAssembly?.compile) return;
 
-  var search = location.search;
-  if (/[?&]static(?:[=&]|$)/.test(search)) {
-    return;
-  }
-  if (!("WebAssembly" in window && typeof WebAssembly.compile === "function")) {
-    return;
-  }
-  var verbose = /[?&]verbose(?:[=&]|$)/.test(search);
-  var started = performance.now();
+  const started = performance.now();
   function log(message) {
-    if (verbose) {
+    if (query.has("verbose"))
       console.log(
-        "apex: " +
-          message +
-          " after " +
-          Math.round(performance.now() - started) +
-          " ms",
+        `apex: ${message} after ${Math.round(performance.now() - started)} ms`,
       );
-    }
   }
 
-  // All downloads start at once. The static version stays until all are ready.
-  var wasm = fetch("/apex_bg.wasm").then(function (response) {
-    if (!response.ok) {
-      throw new Error("/apex_bg.wasm: " + response.status);
-    }
-    // Compile while it downloads. A wrong MIME type needs the slow path.
-    return WebAssembly.compileStreaming &&
-      /wasm/.test(response.headers.get("content-type"))
-      ? WebAssembly.compileStreaming(response)
-      : response.arrayBuffer().then(WebAssembly.compile);
-  });
-  var css = fetch("/dynamic.css").then(function (response) {
-    return response.text();
-  });
-  var font = new FontFace("Commit Mono", "url(/CommitMono-400-Regular.otf)");
-  document.fonts.add(font);
-  // Without the font the dynamic version still starts, in the fallback font.
-  var fontLoaded = font.load().then(null, function (error) {
-    console.warn("apex: the font did not load", error);
-  });
-  var parsed = new Promise(function (resolve) {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", resolve);
-    } else {
-      resolve();
-    }
-  });
+  async function download(path) {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return response;
+  }
 
-  function swap(style) {
-    // Copies: `children` is live and shrinks during removal.
-    var old = Array.prototype.slice
-      .call(document.body.children)
-      .concat(
-        Array.prototype.slice.call(document.head.querySelectorAll("style")),
-      );
-    old.forEach(function (element) {
-      element.remove();
-    });
-    var sheet = document.createElement("style");
-    sheet.textContent = style;
-    document.head.appendChild(sheet);
-    // The SVG is the tone map of the colony in the light scheme.
-    var shell = document.createElement("div");
+  async function compile() {
+    const response = await download("/apex_bg.wasm");
+    return WebAssembly.compileStreaming &&
+      response.headers.get("content-type") === "application/wasm"
+      ? WebAssembly.compileStreaming(response)
+      : WebAssembly.compile(await response.arrayBuffer());
+  }
+
+  try {
+    const font = new FontFace(
+      "Commit Mono",
+      "url(/CommitMono-400-Regular.otf)",
+    );
+    document.fonts.add(font);
+    const [{ default: start }, wasm, css] = await Promise.all([
+      import("/apex.js"),
+      compile(),
+      download("/dynamic.css").then((response) => response.text()),
+      font
+        .load()
+        .catch((error) => console.warn("apex: using fallback font", error)),
+    ]);
+    log("ready");
+    const shell = document.createElement("div");
     shell.id = "dynamic-shell";
     shell.innerHTML =
       '<canvas id="grid"></canvas>' +
@@ -81,25 +54,19 @@
       '<feFuncG type="table" tableValues="0 .25 .5 1 1"></feFuncG>' +
       '<feFuncB type="table" tableValues="0 .25 .5 1 1"></feFuncB>' +
       "</feComponentTransfer></filter></defs></svg>";
+    // Rust needs the canvases during startup. Keep the static page until it succeeds.
+    shell.hidden = true;
     document.body.appendChild(shell);
-    var cursor = document.createElement("script");
+    await start({ module_or_path: wasm });
+    document.head.querySelector("style").textContent = css;
+    document.body.replaceChildren(shell);
+    shell.hidden = false;
+    const cursor = document.createElement("script");
     cursor.src = "/cursor.js";
     document.head.appendChild(cursor);
+    log("started");
+  } catch (error) {
+    document.querySelector("#dynamic-shell[hidden]")?.remove();
+    console.warn("apex: the dynamic version did not start", error);
   }
-
-  Promise.all([import("/apex.js"), wasm, css, fontLoaded, parsed])
-    .then(function (ready) {
-      log("ready");
-      swap(ready[2]);
-      return ready[0].default({ module_or_path: ready[1] });
-    })
-    .then(function () {
-      log("started");
-    })
-    .catch(function (error) {
-      console.warn(
-        "apex: the dynamic version did not start, staying on the static version",
-        error,
-      );
-    });
 })();

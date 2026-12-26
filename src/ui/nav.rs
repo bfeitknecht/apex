@@ -1,11 +1,5 @@
-//! The top navigation bar: labels, hit ranges and their terminal widths.
-//!
-//! The three section names belong to the dynamic version. The destinations after them come
-//! from `content`, so a renamed link in `content/profile.toml` renames the top
-//! bar too.
-
+use ratatui::buffer::Buffer;
 use ratatui::style::{Modifier, Style};
-use ratatui::Frame;
 
 use super::portfolio::FIXED_SECTIONS;
 use super::theme::{
@@ -14,9 +8,7 @@ use super::theme::{
 use crate::app::{App, Focus, Target};
 use crate::content;
 
-/// Sections that have a label in the bar.
-const TAB_COUNT: usize = 3;
-const SECTIONS: [&str; TAB_COUNT] = ["about", "projects", "contact"];
+const SECTIONS: [&str; FIXED_SECTIONS] = ["about", "projects", "contact"];
 
 /// Stands for the entries it hides.
 const ELLIPSIS: &str = "...";
@@ -34,13 +26,13 @@ enum Tier {
     Narrowest,
 }
 
-const TIERS: [Tier; 4] = [Tier::Full, Tier::Initials, Tier::Collapsed, Tier::Narrowest];
-
 /// Every item of the bar and its full label, in order.
 fn items() -> Vec<(NavItem, String)> {
-    let sections =
-        (0..TAB_COUNT).map(|index| (NavItem::Section(index), SECTIONS[index].to_string()));
-    let destinations = content::profile()
+    let sections = SECTIONS
+        .iter()
+        .enumerate()
+        .map(|(index, label)| (NavItem::Section(index), label.to_string()));
+    let destinations = content::PROFILE
         .links
         .iter()
         .enumerate()
@@ -63,12 +55,10 @@ fn initial(label: &str) -> String {
 }
 
 /// The labels of one tier. `current` is the position of the lit item.
-fn tier_labels(tier: Tier, current: usize) -> Vec<(NavItem, String)> {
-    let items = items();
-    let current = current.min(items.len() - 1);
+fn tier_labels(items: &[(NavItem, String)], tier: Tier, current: usize) -> Vec<(NavItem, String)> {
     let short = |(item, label): &(NavItem, String)| (*item, initial(label));
     match tier {
-        Tier::Full => items,
+        Tier::Full => items.to_vec(),
         Tier::Initials => items
             .iter()
             .enumerate()
@@ -114,7 +104,7 @@ const SEPARATOR: usize = 3;
 pub enum NavItem {
     /// A portfolio section.
     Section(usize),
-    /// Index into `content::profile().links`.
+    /// Index into `PROFILE.links`.
     Destination(usize),
 }
 
@@ -129,21 +119,18 @@ pub struct NavEntry {
 
 /// The entries of the first tier that fits `width`, while `section` is in view.
 pub fn nav_entries(width: usize, section: usize) -> Vec<NavEntry> {
-    let current = items()
+    let items = items();
+    let current = items
         .iter()
         .position(|(item, _)| lights_up(*item, section))
         .unwrap_or(0);
-    let mut tiers = TIERS
-        .iter()
-        .map(|&tier| lay_out(tier_labels(tier, current)))
-        .peekable();
-    loop {
-        let entries = tiers.next().expect("TIERS is not empty");
-        let fits = entries.last().is_some_and(|last| last.end + 1 < width);
-        if fits || tiers.peek().is_none() {
+    for tier in [Tier::Full, Tier::Initials, Tier::Collapsed] {
+        let entries = lay_out(tier_labels(&items, tier, current));
+        if entries.last().is_some_and(|last| last.end + 1 < width) {
             return entries;
         }
     }
+    lay_out(tier_labels(&items, Tier::Narrowest, current))
 }
 
 fn lay_out(labels: Vec<(NavItem, String)>) -> Vec<NavEntry> {
@@ -178,8 +165,8 @@ fn lights_up(item: NavItem, section: usize) -> bool {
     match item {
         NavItem::Section(index) => index == section,
         NavItem::Destination(slot) => {
-            let label = content::profile().links[slot].label;
-            let sections = content::profile().sections;
+            let label = content::PROFILE.links[slot].label;
+            let sections = content::PROFILE.sections;
             section
                 .checked_sub(FIXED_SECTIONS)
                 .and_then(|index| sections.get(index))
@@ -189,8 +176,8 @@ fn lights_up(item: NavItem, section: usize) -> bool {
 }
 
 /// The logo, the top bar and the rule under it.
-pub(super) fn draw(f: &mut Frame, app: &App) {
-    let width = f.area().width as usize;
+pub(super) fn draw(f: &mut Buffer, app: &App) {
+    let width = f.area.width as usize;
     // As the brand mark, in every scheme: a white caret on black, a black @ on white.
     let mut caret = Style::default()
         .fg(PAPER)
@@ -224,20 +211,12 @@ pub(super) fn draw(f: &mut Frame, app: &App) {
             || focused == Some(entry.item);
         put_selected(f, entry.start, LOGO_ROW, &entry.label, selected);
         put(f, entry.end + 1, LOGO_ROW, "|", DIM);
-    }
-    for entry in &entries {
         if let NavItem::Destination(slot) = entry.item {
-            let url = content::profile().links[slot].url;
+            let url = content::PROFILE.links[slot].url;
             if SHOW_URLS && focused.or(hovered) == Some(entry.item) {
                 put(f, 8, HEADER_ROWS, url, MUTED);
             }
-            hyperlink(
-                f,
-                entry.start,
-                LOGO_ROW,
-                entry.end - entry.start,
-                &content::absolute(url),
-            );
+            hyperlink(f, entry.start, LOGO_ROW, entry.end - entry.start, url);
         }
     }
     if width > 4 {

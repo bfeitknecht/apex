@@ -1,14 +1,7 @@
-//! Browser frontend. It draws the shared interface on a Canvas 2D, one glyph
-//! per cell. A transparent text layer mirrors the cells for selection and
-//! find, and a second canvas shows the colony as pixels.
-//!
-//! `?verbose` in the URL writes what happens to the console.
-
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
-use ratatui::backend::TestBackend;
-use ratatui::Terminal;
+use ratatui::{buffer::Buffer, layout::Rect};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::JsCast;
@@ -21,10 +14,9 @@ thread_local! {
     static VERBOSE: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Write to the console when the URL has `?verbose`.
 macro_rules! log {
     ($($arg:tt)*) => {
-        if $crate::frontends::browser::verbose() {
+        if $crate::frontends::browser::VERBOSE.with(std::cell::Cell::get) {
             web_sys::console::log_1(&format!("apex: {}", format_args!($($arg)*)).into());
         }
     };
@@ -39,54 +31,40 @@ use lichen::LichenSurface;
 use mirror::TextMirror;
 use painter::{Metrics, Painter};
 
-pub(crate) fn verbose() -> bool {
-    VERBOSE.with(Cell::get)
-}
-
 fn error(message: &str) {
     web_sys::console::error_1(&format!("apex: {message}").into());
 }
 
-/// Pixels per lichen cell stay above this so the colony stays legible.
-const MIN_LICHEN_CELL: usize = 2;
-
-/// Viewport area in pixels that one lichen cell should cover.
-const LICHEN_CELL_AREA: f64 = 500_000.0;
-
-/// The range of the text size, as a factor of [`painter::BASE_FONT`].
 const MIN_ZOOM: f64 = 0.5;
 const MAX_ZOOM: f64 = 4.0;
 
-/// The state that the event listeners share with the frame loop.
-pub(crate) struct Browser {
-    pub app: App,
-    pub metrics: Metrics,
+struct Browser {
+    app: App,
+    metrics: Metrics,
+    dirty: bool,
     /// Desktop text size as a factor of [`painter::BASE_FONT`].
-    pub zoom: f64,
+    zoom: f64,
     /// Rows the page has moved past `app.scroll_offset`, in `0.0..1.0`. Only
     /// touch scrolls by pixels; every other input resets it.
-    pub fraction: f64,
+    fraction: f64,
     /// The glide after a touch, in pixels per millisecond. Zero settles the
     /// page on a whole row.
-    pub glide: Option<f64>,
+    glide: Option<f64>,
 }
 
 type Shared = Rc<RefCell<Browser>>;
 
 impl Browser {
-    /// The font size in whole CSS pixels.
     fn font(&self) -> f64 {
         (painter::BASE_FONT * self.zoom).round()
     }
 
-    /// Set the text size. `zoom` is clamped to its range.
     pub fn set_zoom(&mut self, zoom: f64) {
         if zoom.is_finite() {
             self.zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
         }
     }
 
-    /// Whether the page scrolls by pixels in the current view.
     fn smooth(&self) -> bool {
         matches!(self.app.view, View::Portfolio(_)) && !self.app.help
     }
@@ -140,44 +118,28 @@ impl Browser {
         self.glide = None;
     }
 
-    /// The current scroll position and its largest value.
-    fn scroll(&self) -> (usize, usize) {
-        let app = &self.app;
-        match app.view {
-            View::Portfolio(_) => (
-                app.scroll_offset,
-                ui::portfolio_page(app.width, app.height).max_scroll(),
-            ),
-            View::Document(document) => (
-                app.document_scroll,
-                ui::document_max_scroll(document, app.width, app.height),
-            ),
-            View::Lichen => (0, 0),
-        }
-    }
-
     /// Move the page by `pixels`. Returns `false` when it did not move.
     pub fn scroll_pixels(&mut self, pixels: f64) -> bool {
         if self.app.help {
             return false;
         }
+        self.dirty = true;
         let target = self.fraction + pixels / self.metrics.height;
         let whole = target.floor();
-        let (before, _) = self.scroll();
+        let before = self.app.scroll_offset;
         let before_fraction = self.fraction;
         self.app.clear_hover();
         if whole != 0.0 {
             self.app.navigate(whole as i32);
         }
-        let (after, max) = self.scroll();
+        let after = self.app.scroll_offset;
         let clamped = after as f64 != before as f64 + whole;
-        self.fraction = if clamped || after == max {
+        self.fraction = if clamped || after == self.app.page().max_scroll() {
             0.0
         } else {
             target - whole
         };
         if self.app.view == View::Lichen {
-            // Each row zooms the colony once. The rest carries over.
             return whole != 0.0;
         }
         after != before || self.fraction != before_fraction
@@ -251,7 +213,7 @@ fn viewport() -> (f64, f64) {
     (size(window.inner_width()), size(window.inner_height()))
 }
 
-/// Install the panic hook, load the font, then start the frame loop.
+// boot.js waits for the font before it starts the module.
 pub fn start() {
     console_error_panic_hook::set_once();
     let window = web_sys::window().expect("a browser has a window");
@@ -261,17 +223,9 @@ pub fn start() {
         .split('&')
         .any(|part| part == "verbose" || part.starts_with("verbose="));
     VERBOSE.with(|cell| cell.set(verbose));
-    wasm_bindgen_futures::spawn_local(async move {
-        let Some(document) = window.document() else {
-            return error("no document");
-        };
-        let font = wasm_bindgen_futures::JsFuture::from(document.fonts().load(painter::FONT)).await;
-        let faces = font.map(|faces| js_sys::Array::from(&faces).length());
-        log!("font: {faces:?} faces loaded");
-        if let Err(message) = run(&document) {
-            error(&message);
-        }
-    });
+    let document = window.document().expect("a browser has a document");
+    // Reject module startup so boot.js keeps the static page.
+    run(&document).unwrap_or_else(|message| wasm_bindgen::throw_str(&message));
 }
 
 fn run(document: &Document) -> Result<(), String> {
@@ -286,21 +240,22 @@ fn run(document: &Document) -> Result<(), String> {
     let state: Shared = Rc::new(RefCell::new(Browser {
         app: App::new(),
         metrics,
+        dirty: true,
         zoom: 1.0,
         fraction: 0.0,
         glide: None,
     }));
     input::install(document, &state);
 
-    let mut terminal =
-        Terminal::new(TestBackend::new(1, 1)).map_err(|error| format!("terminal: {error}"))?;
+    let mut buffer = Buffer::empty(Rect::default());
     let lichen = LichenSurface::new(document);
     let light = web_sys::window()
         .and_then(|window| window.match_media("(prefers-color-scheme: light)").ok())
         .flatten();
     let mut mirror = TextMirror::new(document);
     let mut last_frame: Option<f64> = None;
-    let mut grid = (0, 0);
+    let mut last_grid = (0, 0);
+    let mut last_display = None;
 
     // The loop holds itself and runs as long as the page.
     let frame: FrameLoop = Rc::new(OnceCell::new());
@@ -321,45 +276,40 @@ fn run(document: &Document) -> Result<(), String> {
                 log!("cell {:?}", browser.metrics);
             }
             let (columns, rows) = browser.metrics.grid(viewport);
-            if (columns, rows) != grid {
+            if (columns, rows) != last_grid {
                 log!("grid {columns}x{rows} for {viewport:?}");
-                grid = (columns, rows);
+                last_grid = (columns, rows);
                 browser.stop();
+                browser.app.resize(columns, rows);
             }
+            browser.dirty |= browser.glide.is_some();
             input::glide(browser, elapsed as f64);
+            let light = light.as_ref().is_some_and(web_sys::MediaQueryList::matches);
+            let display = (viewport, browser.metrics, light);
+            let changed = std::mem::take(&mut browser.dirty) || last_display != Some(display);
+            last_display = Some(display);
             let app = &mut browser.app;
-            app.resize(columns, rows);
+            let colony = app.view == View::Lichen && !app.help;
+            if changed {
+                lichen.set_visible(colony);
+                mirror.set_visible(!colony);
+            }
             if app.view == View::Lichen {
-                let size = ((viewport.0 * viewport.1 / LICHEN_CELL_AREA).sqrt().ceil() as usize)
-                    .max(MIN_LICHEN_CELL);
-                let (width, height) = (
-                    (viewport.0 / size as f64).ceil() as usize,
-                    (viewport.1 / size as f64).ceil() as usize,
-                );
-                app.lichen.resize(width, height);
-                app.tick(elapsed);
-                lichen.paint(&app.lichen, size);
+                let cell = lichen.resize(&mut app.lichen, viewport);
+                let advanced = app.tick(elapsed);
+                if colony && (advanced || changed) {
+                    lichen.paint(&app.lichen, cell);
+                }
             } else {
                 app.tick(elapsed);
             }
-            let colony = app.view == View::Lichen && !app.help;
-            lichen.set_visible(colony);
-            mirror.set_visible(!colony);
-
-            // One row more than the app has: it shows below while the page moves.
-            // At rest the strip below the last row stays empty.
-            let moving = browser.smooth() && browser.fraction > 0.0;
-            let height = rows + u16::from(moving);
-            terminal.backend_mut().resize(columns, height);
-            match terminal.draw(|frame| ui::draw(frame, &browser.app)) {
-                Ok(_) => {
-                    let buffer = terminal.backend().buffer();
-                    let split = ui::BODY_Y as u16;
-                    let light = light.as_ref().is_some_and(web_sys::MediaQueryList::matches);
-                    painter.paint(buffer, viewport, split, browser.offset(), colony, light);
-                    mirror.sync(buffer, rows, browser.metrics);
-                }
-                Err(draw) => error(&format!("draw: {draw}")),
+            if changed && !colony {
+                // The extra row slides in from below during a swipe.
+                let height = rows + u16::from(browser.smooth() && browser.fraction > 0.0);
+                buffer.resize(Rect::new(0, 0, columns, height));
+                ui::draw(&mut buffer, &browser.app);
+                painter.paint(&buffer, viewport, browser.offset(), light);
+                mirror.sync(&buffer, rows, browser.metrics);
             }
         }
         request_frame(&next);
@@ -370,7 +320,6 @@ fn run(document: &Document) -> Result<(), String> {
 
 type FrameLoop = Rc<OnceCell<Closure<dyn FnMut(f64)>>>;
 
-/// Run the frame loop again on the next animation frame.
 fn request_frame(frame: &FrameLoop) {
     if let (Some(window), Some(callback)) = (web_sys::window(), frame.get()) {
         if window

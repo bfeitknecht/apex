@@ -1,7 +1,4 @@
-//! The published text: `content/`, shared with the static version.
-//!
-//! `build.rs` parses the TOML files at build time into the statics below, so
-//! the rest of the crate uses `&'static str` and no binary parses TOML.
+//! `build.rs` generates the site content from TOML.
 
 /// A labelled URL. An empty `url` has no target yet.
 #[derive(Clone, Copy, Debug)]
@@ -11,10 +8,11 @@ pub struct Link {
 }
 
 impl Link {
-    /// Whether the URL is on a subdomain of this site.
     pub fn is_subdomain(&self) -> bool {
         let host = |url: &'static str| url.split('/').nth(2).unwrap_or_default();
-        host(self.url).ends_with(&format!(".{}", host(SITE_URL)))
+        host(self.url)
+            .strip_suffix(host(SITE_URL))
+            .is_some_and(|prefix| prefix.ends_with('.'))
     }
 }
 
@@ -26,18 +24,10 @@ pub struct Project {
     pub url: &'static str,
 }
 
-/// Everything the site says, in the shape the UI wants.
 pub struct Profile {
-    pub name: &'static str,
-    pub email: &'static str,
     pub eyebrow: &'static str,
-    /// The first lines of the dynamic version, and the description of the static one.
     pub description: &'static str,
-    /// The shared paragraph, exactly as written.
     pub about: &'static str,
-    /// The same paragraph in lowercase, for the terminal.
-    pub about_terminal: &'static str,
-    /// The sections of the dynamic version after about, projects and contact.
     pub sections: &'static [Section],
     pub links: &'static [Link],
     pub contacts: &'static [Link],
@@ -62,13 +52,7 @@ pub struct Mark {
     pub url: &'static str,
 }
 
-// PROFILE and POLYRING, written by build.rs.
 include!(concat!(env!("OUT_DIR"), "/content.rs"));
-
-/// The published definition of this site.
-pub fn profile() -> &'static Profile {
-    &PROFILE
-}
 
 /// The origin of the site. Terminal links need absolute URLs.
 pub const SITE_URL: &str = "https://0xbf.ch";
@@ -88,11 +72,6 @@ pub struct Polyring {
     pub hub: &'static str,
     pub previous: &'static str,
     pub next: &'static str,
-}
-
-/// The ring links.
-pub fn polyring() -> &'static Polyring {
-    &POLYRING
 }
 
 /// The static version of the site (plain HTML): `boot.js` keeps it when the
@@ -141,8 +120,7 @@ mod tests {
 
     #[test]
     fn profile_is_populated() {
-        let profile = profile();
-        assert!(!profile.name.is_empty());
+        let profile = &PROFILE;
         assert!(!profile.description.is_empty());
         assert!(!profile.about.is_empty());
         assert!(!profile.sections.is_empty());
@@ -150,7 +128,7 @@ mod tests {
 
     #[test]
     fn destinations_are_absolute() {
-        let profile = profile();
+        let profile = &PROFILE;
         assert!(!profile.links.is_empty());
         for link in profile.links {
             assert!(!link.label.is_empty());
@@ -164,7 +142,7 @@ mod tests {
 
     #[test]
     fn every_section_links_its_marked_words() {
-        for section in profile().sections {
+        for section in PROFILE.sections {
             assert!(!section.links.is_empty(), "{}", section.title);
             assert!(!section.text.contains('*'), "{}", section.title);
         }
@@ -182,7 +160,7 @@ mod tests {
 
     #[test]
     fn contacts_and_projects_are_absolute_or_intentionally_empty() {
-        let profile = profile();
+        let profile = &PROFILE;
         assert!(!profile.contacts.is_empty());
         assert!(!profile.projects.is_empty());
         for url in profile
@@ -197,11 +175,9 @@ mod tests {
 
     #[test]
     fn terminal_copy_is_lowercase() {
-        let profile = profile();
-        assert_eq!(
-            profile.about_terminal,
-            profile.about_terminal.to_lowercase()
-        );
+        for text in [PROFILE.about, PROFILE.eyebrow, PROFILE.description] {
+            assert_eq!(text, text.to_lowercase());
+        }
     }
 
     #[test]
@@ -219,7 +195,7 @@ mod tests {
 
     #[test]
     fn polyring_links_are_absolute_and_distinct() {
-        let ring = polyring();
+        let ring = &POLYRING;
         for url in [ring.hub, ring.previous, ring.next] {
             assert!(url.starts_with("https://"), "{url}");
         }

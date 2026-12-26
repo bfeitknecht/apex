@@ -1,52 +1,42 @@
-//! The portfolio page.
-//!
-//! [`portfolio_page`] lays the page out for a viewport. Scrolling, hit testing
-//! and drawing all use that layout.
-
 mod footer;
 mod page;
 
-use ratatui::Frame;
-
-use super::nav;
+use ratatui::buffer::Buffer;
 use ratatui::style::Modifier;
 
+use super::nav;
 use super::theme::{
     add_modifier, hyperlink, put, put_selected, ruler, DIM, MUTED, SHOW_URLS, WHITE,
 };
 use crate::app::{App, Focus, Target};
-use crate::content;
 
 pub use page::{
     portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
     FIXED_SECTIONS, FOOTER_X,
 };
 
-/// Column of the line that runs down the left side.
 const GUTTER_X: usize = 5;
 
-/// The page is laid out for `app.height`. A taller frame gets the rows that
-/// follow, so that a frontend can scroll by pixels.
-pub(super) fn draw(f: &mut Frame, app: &App) {
-    let (width, height) = (f.area().width as usize, f.area().height as usize);
-    let page = portfolio_page(width, app.height);
+pub(super) fn draw(f: &mut Buffer, app: &App) {
+    let (width, height) = (f.area.width as usize, f.area.height as usize);
+    let page = app.page();
     let scroll = app.scroll_offset.min(page.max_scroll());
     nav::draw(f, app);
-    draw_gutter(f, &page, scroll, height);
-    let extra = height.saturating_sub(app.height);
+    draw_gutter(f, page, scroll, height);
+    let extra = height.saturating_sub(BODY_Y + page.viewport);
     for row in page.visible_rows(scroll, extra) {
         let y = BODY_Y + row - scroll;
         if row == page.footer_start {
             let marks = page.footer_marks.iter().copied();
             put(f, 1, y, &ruler(width.saturating_sub(1), marks), DIM);
         } else {
-            draw_row(f, app, &page, row, y);
+            draw_row(f, app, row, y);
         }
     }
 }
 
 /// The gutter runs to the bottom, except over the empty last row of the page.
-fn draw_gutter(f: &mut Frame, page: &PortfolioPage, scroll: usize, height: usize) {
+fn draw_gutter(f: &mut Buffer, page: &PortfolioPage, scroll: usize, height: usize) {
     let end = scroll == page.max_scroll();
     for y in BODY_Y - 1..height {
         let past_footer = end && y >= BODY_Y && scroll + y - BODY_Y == page.rows.len() - 1;
@@ -56,7 +46,8 @@ fn draw_gutter(f: &mut Frame, page: &PortfolioPage, scroll: usize, height: usize
     }
 }
 
-fn draw_row(f: &mut Frame, app: &App, page: &PortfolioPage, index: usize, y: usize) {
+fn draw_row(f: &mut Buffer, app: &App, index: usize, y: usize) {
+    let page = app.page();
     let row = &page.rows[index];
     let x = page.row_x(index);
     put(f, x, y, &row.text, if row.heading { WHITE } else { MUTED });
@@ -65,13 +56,12 @@ fn draw_row(f: &mut Frame, app: &App, page: &PortfolioPage, index: usize, y: usi
             put(f, x + column, y, "|", DIM);
         }
     }
-    let links = || {
-        page.links
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| l.row == index)
-    };
-    for (i, link) in links() {
+    for (i, link) in page
+        .links
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.row == index)
+    {
         let selected = app.focus == Some(Focus::Link(i)) || app.hovered == Some(Target::Link(i));
         if selected {
             put_selected(f, x + link.start, y, &row.slice(link.start, link.end), true);
@@ -79,14 +69,14 @@ fn draw_row(f: &mut Frame, app: &App, page: &PortfolioPage, index: usize, y: usi
                 put(f, x + link.end + 2, y, link.target.url(), MUTED);
             }
         }
-    }
-    for (_, link) in links() {
         let (start, end) = link.italic;
         add_modifier(f, x + start, y, end - start, Modifier::ITALIC);
-    }
-    // Last, so that the selection style is already in the cells.
-    for (_, link) in links() {
-        let url = content::absolute(link.target.url());
-        hyperlink(f, x + link.start, y, link.end - link.start, &url);
+        hyperlink(
+            f,
+            x + link.start,
+            y,
+            link.end - link.start,
+            link.target.url(),
+        );
     }
 }

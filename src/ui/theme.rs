@@ -1,10 +1,5 @@
-//! Monochrome palette and the buffer primitives every screen shares.
-//!
-//! The palette is small. A terminal supplies its own foreground and background,
-//! so only the accent greys are fixed.
-
+use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::Frame;
 
 pub const WHITE: Color = Color::Rgb(235, 235, 235);
 pub const MUTED: Color = Color::Rgb(130, 130, 130);
@@ -16,8 +11,6 @@ pub const INK: Color = Color::Rgb(0, 0, 0);
 /// Terminals show the destination of a link; browsers have a status bar.
 pub const SHOW_URLS: bool = cfg!(not(target_arch = "wasm32"));
 
-// Terminals supply their own foreground/background, including over SSH. Browsers
-// use a dark canvas which CSS adapts to the system color scheme.
 pub fn text_style(fg: Color) -> Style {
     #[cfg(target_arch = "wasm32")]
     {
@@ -38,56 +31,51 @@ pub fn text_style(fg: Color) -> Style {
 /// outside the link. The browser opens links on its own and must not get
 /// escape bytes.
 #[cfg(target_arch = "wasm32")]
-pub fn hyperlink(_: &mut Frame, _: usize, _: usize, _: usize, _: &str) {}
+pub fn hyperlink(_: &mut Buffer, _: usize, _: usize, _: usize, _: &str) {}
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn hyperlink(f: &mut Frame, x: usize, y: usize, width: usize, url: &str) {
+pub fn hyperlink(buffer: &mut Buffer, x: usize, y: usize, width: usize, url: &str) {
     use ratatui::buffer::CellDiffOption;
     use std::num::NonZeroU16;
 
-    let a = f.area();
+    let a = buffer.area;
     if url.is_empty() || x >= a.width as usize || y >= a.height as usize {
         return;
     }
     // A control byte in the URL would end the sequence early.
-    let url: String = url.chars().filter(|c| !c.is_control()).collect();
+    let mut url = crate::content::absolute(url);
+    url.retain(|c| !c.is_control());
     let width = width.min(a.width as usize - x);
     let (x, y) = (a.x + x as u16, a.y + y as u16);
-    let buffer = f.buffer_mut();
-    let mut symbols: Vec<String> = (0..width as u16)
-        .map(|dx| buffer[(x + dx, y)].symbol().to_string())
-        .collect();
-    while symbols
-        .last()
-        .is_some_and(|s| s.trim().is_empty() || s == "\\")
-    {
-        symbols.pop();
+    let mut end = x + width as u16;
+    while end > x && matches!(buffer[(end - 1, y)].symbol().trim(), "" | "\\") {
+        end -= 1;
     }
-    // One sequence per run of equally styled cells: a sequence takes the style
-    // of its first cell.
-    let mut start = 0;
-    while start < symbols.len() {
-        let style = buffer[(x + start as u16, y)].style();
-        let run = (start..symbols.len())
-            .take_while(|&dx| buffer[(x + dx as u16, y)].style() == style)
-            .count();
-        let text = symbols[start..start + run].concat();
-        buffer[(x + start as u16, y)]
+    let mut start = x;
+    while start < end {
+        let style = buffer[(start, y)].style();
+        let mut next = start;
+        let mut text = String::new();
+        while next < end && buffer[(next, y)].style() == style {
+            text.push_str(buffer[(next, y)].symbol());
+            next += 1;
+        }
+        buffer[(start, y)]
             .set_symbol(&format!("\x1b]8;;{url}\x1b\\{text}\x1b]8;;\x1b\\"))
             .set_diff_option(CellDiffOption::ForcedWidth(
-                NonZeroU16::new(run as u16).expect("a run has at least one cell"),
+                NonZeroU16::new(next - start).expect("a run has at least one cell"),
             ));
-        start += run;
+        start = next;
     }
 }
 
 /// Write `s` at `(x, y)`, clipped to the frame.
-pub fn put_styled(f: &mut Frame, x: usize, y: usize, s: &str, style: Style) {
-    let a = f.area();
+pub fn put_styled(f: &mut Buffer, x: usize, y: usize, s: &str, style: Style) {
+    let a = f.area;
     if x >= a.width as usize || y >= a.height as usize {
         return;
     }
-    f.buffer_mut().set_stringn(
+    f.set_stringn(
         a.x + x as u16,
         a.y + y as u16,
         s,
@@ -96,11 +84,11 @@ pub fn put_styled(f: &mut Frame, x: usize, y: usize, s: &str, style: Style) {
     );
 }
 
-pub fn put(f: &mut Frame, x: usize, y: usize, s: &str, fg: Color) {
+pub fn put(f: &mut Buffer, x: usize, y: usize, s: &str, fg: Color) {
     put_styled(f, x, y, s, text_style(fg));
 }
 /// Write `s` as a selectable label: bright and bold when selected.
-pub fn put_selected(f: &mut Frame, x: usize, y: usize, s: &str, selected: bool) {
+pub fn put_selected(f: &mut Buffer, x: usize, y: usize, s: &str, selected: bool) {
     let style = if selected {
         text_style(WHITE).add_modifier(Modifier::BOLD)
     } else {
@@ -121,18 +109,18 @@ pub fn ruler(width: usize, marks: impl IntoIterator<Item = usize>) -> String {
 }
 
 /// Add `modifier` to the `width` cells at `(x, y)`.
-pub fn add_modifier(f: &mut Frame, x: usize, y: usize, width: usize, modifier: Modifier) {
-    let a = f.area();
+pub fn add_modifier(f: &mut Buffer, x: usize, y: usize, width: usize, modifier: Modifier) {
+    let a = f.area;
     let end = (x + width).min(a.width as usize);
     if y >= a.height as usize {
         return;
     }
     for column in x..end {
-        let cell = &mut f.buffer_mut()[(a.x + column as u16, a.y + y as u16)];
+        let cell = &mut f[(a.x + column as u16, a.y + y as u16)];
         cell.modifier.insert(modifier);
     }
 }
 
-pub fn rule(f: &mut Frame, y: usize, w: usize) {
+pub fn rule(f: &mut Buffer, y: usize, w: usize) {
     put(f, 1, y, &"-".repeat(w.saturating_sub(4)), DIM);
 }
