@@ -91,9 +91,9 @@ impl PortfolioPage {
     }
 
     /// Rows on screen, and `extra` rows below them. The footer shows only at
-    /// the end of the page.
-    pub fn visible_rows(&self, scroll: usize, extra: usize) -> Range<usize> {
-        let end = if scroll == self.max_scroll() {
+    /// the end of the page, unless the page scrolls by pixels (`continuous`).
+    pub fn visible_rows(&self, scroll: usize, extra: usize, continuous: bool) -> Range<usize> {
+        let end = if continuous || scroll == self.max_scroll() {
             self.rows.len()
         } else {
             self.footer_start
@@ -101,9 +101,9 @@ impl PortfolioPage {
         scroll..end.min(scroll + self.viewport + extra)
     }
 
-    pub fn link_at(&self, scroll: usize, x: usize, y: usize) -> Option<usize> {
+    pub fn link_at(&self, scroll: usize, x: usize, y: usize, continuous: bool) -> Option<usize> {
         let row = scroll + y.checked_sub(BODY_Y)?;
-        if row >= self.footer_start && scroll != self.max_scroll() {
+        if row >= self.footer_start && !continuous && scroll != self.max_scroll() {
             return None;
         }
         let column = x.checked_sub(self.row_x(row))?;

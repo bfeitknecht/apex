@@ -27,6 +27,8 @@ pub struct App {
     height: usize,
     page: ui::PortfolioPage,
     pub help: bool,
+    /// The page scrolls by pixels, so the footer scrolls in with it.
+    pub continuous: bool,
 
     pub scroll_offset: usize,
     pub document_scroll: usize,
@@ -68,6 +70,7 @@ impl App {
             height,
             page: ui::portfolio_page(width, height),
             help: false,
+            continuous: false,
             scroll_offset: 0,
             document_scroll: 0,
             focus: None,

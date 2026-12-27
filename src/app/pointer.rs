@@ -24,7 +24,7 @@ impl App {
             }
             View::Portfolio(_) => self
                 .page()
-                .link_at(self.scroll_offset, x, y)
+                .link_at(self.scroll_offset, x, y, self.continuous)
                 .map(Target::Link),
             _ => None,
         }

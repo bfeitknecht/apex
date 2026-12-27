@@ -24,7 +24,7 @@ pub(super) fn draw(f: &mut Buffer, app: &App) {
     nav::draw(f, app);
     draw_gutter(f, page, scroll, height);
     let extra = height.saturating_sub(BODY_Y + page.viewport);
-    for row in page.visible_rows(scroll, extra) {
+    for row in page.visible_rows(scroll, extra, app.continuous) {
         let y = BODY_Y + row - scroll;
         if row == page.footer_start {
             let marks = page.footer_marks.iter().copied();
@@ -37,9 +37,8 @@ pub(super) fn draw(f: &mut Buffer, app: &App) {
 
 /// The gutter runs to the bottom, except over the empty last row of the page.
 fn draw_gutter(f: &mut Buffer, page: &PortfolioPage, scroll: usize, height: usize) {
-    let end = scroll == page.max_scroll();
     for y in BODY_Y - 1..height {
-        let past_footer = end && y >= BODY_Y && scroll + y - BODY_Y >= page.rows.len() - 1;
+        let past_footer = y >= BODY_Y && scroll + y - BODY_Y >= page.rows.len() - 1;
         if !past_footer {
             put(f, GUTTER_X, y, "|", DIM);
         }

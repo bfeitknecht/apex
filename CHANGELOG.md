@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- On a touch screen the page scrolls natively. Safari shrinks its toolbar and the text runs to the bottom edge of the screen.
+
 ## [0.1.38] - 2026-12-27
 
 ### Fixed

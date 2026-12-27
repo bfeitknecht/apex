@@ -43,7 +43,7 @@
     const shell = document.createElement("div");
     shell.id = "dynamic-shell";
     shell.innerHTML =
-      '<canvas id="grid"></canvas>' +
+      '<div id="screen"><canvas id="grid"></canvas>' +
       '<canvas id="lichen-pixels" width="320" height="200"></canvas>' +
       '<pre id="selectable-text"></pre>' +
       '<div id="cell-cursor" aria-hidden="true"></div>' +
@@ -53,7 +53,7 @@
       '<feFuncR type="table" tableValues="0 .25 .5 1 1"></feFuncR>' +
       '<feFuncG type="table" tableValues="0 .25 .5 1 1"></feFuncG>' +
       '<feFuncB type="table" tableValues="0 .25 .5 1 1"></feFuncB>' +
-      "</feComponentTransfer></filter></defs></svg>";
+      "</feComponentTransfer></filter></defs></svg></div>";
     // Rust needs the canvases during startup. Keep the static page until it succeeds.
     shell.hidden = true;
     document.body.appendChild(shell);

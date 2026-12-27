@@ -22,14 +22,8 @@ const WHEEL_MAX_ROWS: i32 = 8;
 /// Finger travel in pixels below which a touch is a tap.
 const TAP_SLOP: f64 = 10.0;
 
-/// Glide speed in pixels per millisecond below which the page settles.
-const GLIDE_MIN: f64 = 0.05;
-
-/// Velocity kept per 16 ms of glide.
-const GLIDE_DECAY: f64 = 0.95;
-
-/// A finger that rests this long before it lifts does not glide.
-const REST_MS: f64 = 80.0;
+/// A touch this soon after the page moved stops the scroll. It is no tap.
+const SCROLL_REST_MS: f64 = 100.0;
 
 /// The text size factor of one Cmd+ / Cmd- step, and the largest of one wheel event.
 const ZOOM_STEP: f64 = 1.1;
@@ -184,7 +178,7 @@ fn mouse(window: &web_sys::Window, document: &Document, state: &Shared) {
     });
 }
 
-fn clear_selection() {
+pub(super) fn clear_selection() {
     if let Some(Ok(Some(selection))) = web_sys::window().map(|window| window.get_selection()) {
         if !selection.is_collapsed() {
             let _ = selection.remove_all_ranges();
@@ -227,7 +221,7 @@ fn wheel(window: &web_sys::Window, state: &Shared, pinch: &Pinch) {
         let rows = ((travel / WHEEL_STEP) as i32).clamp(-WHEEL_MAX_ROWS, WHEEL_MAX_ROWS);
         travel = (travel - rows as f64 * WHEEL_STEP).clamp(-WHEEL_STEP, WHEEL_STEP);
         with(&state, |browser| {
-            browser.navigate(rows);
+            browser.app.navigate(rows);
             None
         });
     });
@@ -264,119 +258,35 @@ fn gesture(window: &web_sys::Window, state: &Shared, pinch: &Pinch) {
     });
 }
 
-#[derive(Default)]
-struct Touch {
-    start: Option<(f64, f64)>,
-    last_y: f64,
-    last_ms: f64,
-    /// Pixels per millisecond. Positive moves the content up.
-    velocity: f64,
-    moved: bool,
-}
-
-/// The page follows the finger by pixels and glides on after release (see
-/// [`glide`]). The browser handles pinch zoom and panning while zoomed.
+/// A tap clicks. The browser scrolls, zooms and pans.
 fn touch(window: &web_sys::Window, state: &Shared) {
-    let touch = Rc::new(RefCell::new(Touch::default()));
+    let start = Rc::new(Cell::new(None::<(f64, f64, f64)>));
     let viewport = window.visual_viewport();
 
-    let (start, start_state) = (touch.clone(), state.clone());
+    let press = start.clone();
     listen(window, "touchstart", true, move |event: TouchEvent| {
-        if let Ok(mut browser) = start_state.try_borrow_mut() {
-            browser.glide = None;
-        }
-        if event.touches().length() != 1 || viewport.as_ref().is_some_and(|v| v.scale() > 1.0) {
-            *start.borrow_mut() = Touch::default();
-            return;
-        }
-        if let Some(point) = event.touches().item(0) {
+        let zoomed = viewport.as_ref().is_some_and(|v| v.scale() > 1.0);
+        let single = event.touches().length() == 1 && !zoomed;
+        press.set(event.touches().item(0).filter(|_| single).map(|point| {
             let (x, y) = (point.client_x() as f64, point.client_y() as f64);
-            *start.borrow_mut() = Touch {
-                start: Some((x, y)),
-                last_y: y,
-                last_ms: js_sys::Date::now(),
-                ..Touch::default()
-            };
-        }
-    });
-
-    let (follow, follow_state) = (touch.clone(), state.clone());
-    listen(window, "touchmove", false, move |event: TouchEvent| {
-        let Some(point) = event.touches().item(0) else {
-            return;
-        };
-        let mut touch = follow.borrow_mut();
-        let Some((start_x, start_y)) = touch.start else {
-            return;
-        };
-        let (x, y) = (point.client_x() as f64, point.client_y() as f64);
-        if !touch.moved {
-            let (dx, dy) = (x - start_x, y - start_y);
-            if dy.abs() < TAP_SLOP || dx.abs() > dy.abs() {
-                return;
-            }
-            touch.moved = true;
-            touch.last_y = y;
-            clear_selection();
-        }
-        event.prevent_default();
-        let now = js_sys::Date::now();
-        let pixels = touch.last_y - y;
-        // Smoothed, so that one jittery event does not decide the glide.
-        touch.velocity = 0.8 * (pixels / (now - touch.last_ms).max(1.0)) + 0.2 * touch.velocity;
-        touch.last_y = y;
-        touch.last_ms = now;
-        if let Ok(mut browser) = follow_state.try_borrow_mut() {
-            browser.scroll_pixels(pixels);
-        }
+            (x, y, js_sys::Date::now())
+        }));
     });
 
     let state = state.clone();
     listen(window, "touchend", false, move |event: TouchEvent| {
-        let (start, moved) = {
-            let mut touch = touch.borrow_mut();
-            (touch.start.take(), touch.moved)
-        };
-        let (Some((x, y)), Some(point)) = (start, event.changed_touches().item(0)) else {
+        let (Some((x, y, ms)), Some(point)) = (start.take(), event.changed_touches().item(0))
+        else {
             return;
         };
-        if moved {
-            event.prevent_default();
-            let (velocity, last_ms) = {
-                let touch = touch.borrow();
-                (touch.velocity, touch.last_ms)
-            };
-            let resting = js_sys::Date::now() - last_ms > REST_MS;
-            let velocity = if resting { 0.0 } else { velocity };
-            log!("glide at {velocity:.2} px/ms");
-            if let Ok(mut browser) = state.try_borrow_mut() {
-                browser.glide = Some(velocity);
-            }
-            return;
-        }
         let (dx, dy) = (point.client_x() as f64 - x, point.client_y() as f64 - y);
-        if dx.abs() < TAP_SLOP && dy.abs() < TAP_SLOP {
+        let scrolled = state
+            .try_borrow()
+            .is_ok_and(|browser| browser.scrolled_ms > ms - SCROLL_REST_MS);
+        if dx.abs() < TAP_SLOP && dy.abs() < TAP_SLOP && !scrolled {
             // No synthetic click follows: it would click a second time.
             event.prevent_default();
             with(&state, |browser| browser.click(x, y));
         }
     });
-}
-
-/// One frame of the glide after a touch: scroll on until the glide is slow,
-/// then settle on a whole row. The frame loop calls it.
-pub(super) fn glide(browser: &mut super::Browser, elapsed: f64) {
-    let Some(mut velocity) = browser.glide else {
-        return;
-    };
-    let elapsed = elapsed.clamp(1.0, 64.0);
-    if velocity.abs() >= GLIDE_MIN {
-        // At an end of the page the glide stops and the page settles.
-        if !browser.scroll_pixels(velocity * elapsed) {
-            velocity = 0.0;
-        }
-        browser.glide = Some(velocity * GLIDE_DECAY.powf(elapsed / 16.0));
-    } else if !browser.settle() {
-        browser.glide = None;
-    }
 }

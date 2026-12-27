@@ -17,22 +17,38 @@ html.cell-cursor * {
 canvas {
   display: block;
 }
-/* The app grid fits above the mobile toolbars. A pinch does not change it. */
-#dynamic-shell {
-  height: 100%;
+/* On a touch screen the page scrolls and the screen sticks to the top.
+   Safari then shrinks its toolbar and shows the page behind it. mod.rs sets
+   the height of #dynamic-shell. */
+@media (any-pointer: coarse) {
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    overscroll-behavior: auto;
+    scrollbar-width: none;
+  }
+  #dynamic-shell {
+    overflow: clip;
+  }
+}
+#screen {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   height: 100svh;
 }
 #grid,
 #lichen-pixels,
 #selectable-text {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
 }
 #grid {
   width: 100%;
   /* Reach behind the mobile toolbars. */
-  height: 100%;
+  height: 100vh;
   height: 100lvh;
   /* Paint over the native selection tint. Touch and mouse reach the text below. */
   pointer-events: none;
@@ -45,8 +61,7 @@ canvas {
   z-index: 2;
 }
 #selectable-text {
-  right: 0;
-  bottom: 0;
+  width: 100%;
   z-index: 0;
   margin: 0;
   font:
@@ -68,7 +83,7 @@ canvas {
    with the root background in Safari. */
 #cell-cursor,
 .selection-rect {
-  position: fixed;
+  position: absolute;
   pointer-events: none;
   background: transparent;
   -webkit-backdrop-filter: grayscale(1) brightness(4) invert(1);

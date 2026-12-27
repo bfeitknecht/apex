@@ -5,7 +5,9 @@ use ratatui::{buffer::Buffer, layout::Rect};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::JsCast;
-use web_sys::{AddEventListenerOptions, Document, Element, EventTarget, HtmlCanvasElement};
+use web_sys::{
+    AddEventListenerOptions, Document, Element, EventTarget, HtmlCanvasElement, HtmlElement,
+};
 
 use crate::app::App;
 use crate::{ui, View};
@@ -44,12 +46,14 @@ struct Browser {
     dirty: bool,
     /// Desktop text size as a factor of [`painter::BASE_FONT`].
     zoom: f64,
-    /// Rows the page has moved past `app.scroll_offset`, in `0.0..1.0`. Only
-    /// touch scrolls by pixels; every other input resets it.
+    /// Rows the page has moved past `app.scroll_offset`. Only the native scroll
+    /// of a touch screen makes it more than zero.
     fraction: f64,
-    /// The glide after a touch, in pixels per millisecond. Zero settles the
-    /// page on a whole row.
-    glide: Option<f64>,
+    /// The row that the app and the page agreed on, and the page position.
+    /// `None` moves the page to the row of the app.
+    followed: Option<(usize, f64)>,
+    /// When the visitor last scrolled the page.
+    scrolled_ms: f64,
 }
 
 type Shared = Rc<RefCell<Browser>>;
@@ -90,76 +94,53 @@ impl Browser {
 
     /// Run a key command. Returns the URL to open.
     pub fn command(&mut self, command: crate::app::Command) -> Option<&'static str> {
-        self.stop();
         let before = self.app.view;
         let url = self.app.apply(command);
         log!("{command:?}: {before:?} -> {:?}", self.app.view);
         url
     }
 
-    /// Scroll by whole rows, as a wheel or a key does.
-    pub fn navigate(&mut self, rows: i32) {
-        self.stop();
-        self.app.navigate(rows);
-    }
-
     /// Click the CSS pixel `(x, y)`. Returns the URL to open.
     pub fn click(&mut self, x: f64, y: f64) -> Option<&'static str> {
         let (column, row) = self.cell_at(x, y);
-        self.stop();
         let url = self.app.click(column, row);
         log!("click {column},{row}: {:?}, {url:?}", self.app.view);
         url
     }
 
-    /// Stop the glide and go to a whole row.
-    fn stop(&mut self) {
-        self.fraction = 0.0;
-        self.glide = None;
-    }
-
-    /// Move the page by `pixels`. Returns `false` when it did not move.
-    pub fn scroll_pixels(&mut self, pixels: f64) -> bool {
-        if self.app.help {
-            return false;
+    /// Keep the app and the native scroll position together.
+    fn follow(&mut self, shell: &Element) {
+        if !self.smooth() {
+            return;
+        }
+        // Safari changes `scrollY` during a pinch, but not this position.
+        let position = || -shell.get_bounding_client_rect().top();
+        let height = self.metrics.height;
+        let row = self.app.scroll_offset;
+        match self.followed {
+            Some((last, y)) if last == row => {
+                let now = position();
+                if (now - y).abs() < 0.5 {
+                    return;
+                }
+                // Browsers round the position: accept a row that is a pixel short.
+                let target =
+                    (((now + 1.0) / height).max(0.0) as usize).min(self.app.page().max_scroll());
+                self.app.navigate(target as i32 - row as i32);
+                self.fraction = (now / height - target as f64).max(0.0);
+                self.followed = Some((target, now));
+                self.scrolled_ms = js_sys::Date::now();
+                input::clear_selection();
+            }
+            _ => {
+                if let Some(window) = web_sys::window() {
+                    window.scroll_to_with_x_and_y(0.0, row as f64 * height);
+                }
+                self.fraction = 0.0;
+                self.followed = Some((row, position()));
+            }
         }
         self.dirty = true;
-        let target = self.fraction + pixels / self.metrics.height;
-        let whole = target.floor();
-        let before = self.app.scroll_offset;
-        let before_fraction = self.fraction;
-        self.app.clear_hover();
-        if whole != 0.0 {
-            self.app.navigate(whole as i32);
-        }
-        let after = self.app.scroll_offset;
-        let clamped = after as f64 != before as f64 + whole;
-        self.fraction = if clamped || after == self.app.page().max_scroll() {
-            0.0
-        } else {
-            target - whole
-        };
-        if self.app.view == View::Lichen {
-            return whole != 0.0;
-        }
-        after != before || self.fraction != before_fraction
-    }
-
-    /// Bring the page a step closer to a whole row. Returns `false` once it is there.
-    pub fn settle(&mut self) -> bool {
-        if !self.smooth() || self.fraction == 0.0 {
-            self.fraction = 0.0;
-            return false;
-        }
-        let distance = self.fraction.round() - self.fraction;
-        if distance.abs() * self.metrics.height < 0.5 {
-            if self.fraction.round() == 1.0 {
-                self.app.navigate(1);
-            }
-            self.fraction = 0.0;
-            return false;
-        }
-        self.scroll_pixels(distance * self.metrics.height * 0.3)
     }
 }
 
@@ -234,8 +215,9 @@ fn run(document: &Document) -> Result<(), String> {
         .get_element_by_id("grid")
         .and_then(|element| element.dyn_into().ok())
         .ok_or("no #grid canvas")?;
-    let shell = document
+    let shell: HtmlElement = document
         .get_element_by_id("dynamic-shell")
+        .and_then(|element| element.dyn_into().ok())
         .ok_or("no #dynamic-shell")?;
     let surface = canvas.clone();
     let mut painter = Painter::new(canvas, painter::BASE_FONT).ok_or("no 2D context")?;
@@ -248,7 +230,8 @@ fn run(document: &Document) -> Result<(), String> {
         dirty: true,
         zoom: 1.0,
         fraction: 0.0,
-        glide: None,
+        followed: None,
+        scrolled_ms: 0.0,
     }));
     input::install(document, &state);
 
@@ -260,11 +243,13 @@ fn run(document: &Document) -> Result<(), String> {
             .flatten()
     };
     let light = media("(prefers-color-scheme: light)");
-    let coarse = media("(pointer: coarse)");
+    // Also in dynamic.css.
+    let touch = media("(any-pointer: coarse)");
     let mut mirror = TextMirror::new(document);
     let mut last_frame: Option<f64> = None;
     let mut last_grid = (0, 0);
     let mut last_display = None;
+    let mut last_length = None;
 
     // The loop holds itself and runs as long as the page.
     let frame: FrameLoop = Rc::new(OnceCell::new());
@@ -282,17 +267,27 @@ fn run(document: &Document) -> Result<(), String> {
             if painter.metrics().ratio != painter::ratio() || painter.metrics().font != font {
                 painter.measure(font);
                 browser.metrics = painter.metrics();
+                browser.followed = None;
                 log!("cell {:?}", browser.metrics);
             }
-            let (columns, rows) = browser.metrics.grid(size(&shell));
+            let (columns, rows) = browser.metrics.grid(viewport);
             if (columns, rows) != last_grid {
                 log!("grid {columns}x{rows} on {viewport:?}");
                 last_grid = (columns, rows);
-                browser.stop();
+                browser.followed = None;
                 browser.app.resize(columns, rows);
             }
-            browser.dirty |= browser.glide.is_some();
-            input::glide(browser, elapsed as f64);
+            let touch = touch.as_ref().is_some_and(web_sys::MediaQueryList::matches);
+            browser.app.continuous = touch;
+            if touch {
+                let rows = browser.app.page().max_scroll() as f64;
+                let length = rows * browser.metrics.height + viewport.1;
+                if last_length != Some(length) {
+                    last_length = Some(length);
+                    let _ = shell.style().set_property("height", &format!("{length}px"));
+                }
+                browser.follow(&shell);
+            }
             let light = light.as_ref().is_some_and(web_sys::MediaQueryList::matches);
             let display = (viewport, browser.metrics, light);
             let changed = std::mem::take(&mut browser.dirty) || last_display != Some(display);
@@ -313,11 +308,8 @@ fn run(document: &Document) -> Result<(), String> {
                 app.tick(elapsed);
             }
             if changed && !colony {
-                // On a phone the body continues below the grid, behind the toolbar.
-                let coarse = coarse
-                    .as_ref()
-                    .is_some_and(web_sys::MediaQueryList::matches);
-                let height = if browser.smooth() && (coarse || browser.fraction > 0.0) {
+                // A touch screen also shows the part of a row at the bottom edge.
+                let height = if browser.smooth() && touch {
                     let visible = (viewport.1 + browser.offset()) / browser.metrics.height;
                     rows.max(visible.ceil() as u16)
                 } else {
@@ -326,7 +318,10 @@ fn run(document: &Document) -> Result<(), String> {
                 buffer.resize(Rect::new(0, 0, columns, height));
                 ui::draw(&mut buffer, &browser.app);
                 painter.paint(&buffer, viewport, browser.offset(), light);
-                mirror.sync(&buffer, rows, browser.metrics);
+                mirror.sync(&buffer, browser.offset(), browser.metrics);
+                // The page behind the help does not scroll.
+                let action = if browser.smooth() { "auto" } else { "none" };
+                let _ = shell.style().set_property("touch-action", action);
             }
         }
         request_frame(&next);
