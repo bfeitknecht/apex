@@ -201,7 +201,7 @@ fn wheel(window: &web_sys::Window, state: &Shared, pinch: &Pinch) {
         event.prevent_default();
         let unit = match event.delta_mode() {
             WheelEvent::DOM_DELTA_LINE => 16.0,
-            WheelEvent::DOM_DELTA_PAGE => super::viewport().1,
+            WheelEvent::DOM_DELTA_PAGE => WHEEL_STEP * f64::from(WHEEL_MAX_ROWS),
             _ => 1.0,
         };
         let delta = event.delta_y() * unit;

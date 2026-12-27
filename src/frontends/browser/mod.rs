@@ -5,7 +5,7 @@ use ratatui::{buffer::Buffer, layout::Rect};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::JsCast;
-use web_sys::{AddEventListenerOptions, Document, EventTarget, HtmlCanvasElement};
+use web_sys::{AddEventListenerOptions, Document, Element, EventTarget, HtmlCanvasElement};
 
 use crate::app::App;
 use crate::{ui, View};
@@ -204,13 +204,14 @@ where
     closure.forget();
 }
 
-/// The viewport in CSS pixels.
-fn viewport() -> (f64, f64) {
-    let window = web_sys::window().expect("a browser has a window");
-    let size = |value: Result<wasm_bindgen::JsValue, _>| {
-        value.ok().and_then(|v| v.as_f64()).unwrap_or(1.0).max(1.0)
-    };
-    (size(window.inner_width()), size(window.inner_height()))
+/// The layout size in CSS pixels. Safari changes `innerWidth` during a pinch,
+/// which would wrap the text again.
+fn size(element: &Element) -> (f64, f64) {
+    let pixels = |length: i32| f64::from(length.max(1));
+    (
+        pixels(element.client_width()),
+        pixels(element.client_height()),
+    )
 }
 
 // boot.js waits for the font before it starts the module.
@@ -233,6 +234,10 @@ fn run(document: &Document) -> Result<(), String> {
         .get_element_by_id("grid")
         .and_then(|element| element.dyn_into().ok())
         .ok_or("no #grid canvas")?;
+    let shell = document
+        .get_element_by_id("dynamic-shell")
+        .ok_or("no #dynamic-shell")?;
+    let surface = canvas.clone();
     let mut painter = Painter::new(canvas, painter::BASE_FONT).ok_or("no 2D context")?;
     let metrics = painter.metrics();
     log!("cell {metrics:?}, device pixel ratio {}", painter::ratio());
@@ -249,9 +254,13 @@ fn run(document: &Document) -> Result<(), String> {
 
     let mut buffer = Buffer::empty(Rect::default());
     let lichen = LichenSurface::new(document);
-    let light = web_sys::window()
-        .and_then(|window| window.match_media("(prefers-color-scheme: light)").ok())
-        .flatten();
+    let media = |query| {
+        web_sys::window()
+            .and_then(|window| window.match_media(query).ok())
+            .flatten()
+    };
+    let light = media("(prefers-color-scheme: light)");
+    let coarse = media("(pointer: coarse)");
     let mut mirror = TextMirror::new(document);
     let mut last_frame: Option<f64> = None;
     let mut last_grid = (0, 0);
@@ -266,7 +275,7 @@ fn run(document: &Document) -> Result<(), String> {
         // A listener holds the state: draw on the next frame.
         if let Ok(mut browser) = state.try_borrow_mut() {
             let browser = &mut *browser;
-            let viewport = viewport();
+            let viewport = size(&surface);
             // Zoom and another display change the ratio: measure the cell again,
             // or the cells fall between device pixels and blur.
             let font = browser.font();
@@ -275,9 +284,9 @@ fn run(document: &Document) -> Result<(), String> {
                 browser.metrics = painter.metrics();
                 log!("cell {:?}", browser.metrics);
             }
-            let (columns, rows) = browser.metrics.grid(viewport);
+            let (columns, rows) = browser.metrics.grid(size(&shell));
             if (columns, rows) != last_grid {
-                log!("grid {columns}x{rows} for {viewport:?}");
+                log!("grid {columns}x{rows} on {viewport:?}");
                 last_grid = (columns, rows);
                 browser.stop();
                 browser.app.resize(columns, rows);
@@ -304,8 +313,16 @@ fn run(document: &Document) -> Result<(), String> {
                 app.tick(elapsed);
             }
             if changed && !colony {
-                // The extra row slides in from below during a swipe.
-                let height = rows + u16::from(browser.smooth() && browser.fraction > 0.0);
+                // On a phone the body continues below the grid, behind the toolbar.
+                let coarse = coarse
+                    .as_ref()
+                    .is_some_and(web_sys::MediaQueryList::matches);
+                let height = if browser.smooth() && (coarse || browser.fraction > 0.0) {
+                    let visible = (viewport.1 + browser.offset()) / browser.metrics.height;
+                    rows.max(visible.ceil() as u16)
+                } else {
+                    rows
+                };
                 buffer.resize(Rect::new(0, 0, columns, height));
                 ui::draw(&mut buffer, &browser.app);
                 painter.paint(&buffer, viewport, browser.offset(), light);

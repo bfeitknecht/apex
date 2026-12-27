@@ -17,6 +17,11 @@ html.cell-cursor * {
 canvas {
   display: block;
 }
+/* The app grid fits above the mobile toolbars. A pinch does not change it. */
+#dynamic-shell {
+  height: 100%;
+  height: 100svh;
+}
 #grid,
 #lichen-pixels,
 #selectable-text {
@@ -26,7 +31,9 @@ canvas {
 }
 #grid {
   width: 100%;
+  /* Reach behind the mobile toolbars. */
   height: 100%;
+  height: 100lvh;
   /* Paint over the native selection tint. Touch and mouse reach the text below. */
   pointer-events: none;
   z-index: 1;

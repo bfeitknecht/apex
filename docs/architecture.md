@@ -66,8 +66,12 @@ changes the visible state. The renderer skips idle frames.
 - `#lichen-pixels` displays the colony directly. The terminal half-block
   renderer does not run while this canvas is visible.
 
+The app grid takes its size from `#dynamic-shell` (`100svh`), the canvas is
+`100lvh`. Do not use `innerWidth`: Safari changes it during a pinch. On a
+phone, body rows fill the canvas below the grid. The footer stays in the grid.
+
 Touch scrolling uses whole rows plus `Browser::fraction`. The app draws
-one extra body row as it slides under the fixed header. A swipe clears
+the body rows that slide in from below. A swipe clears
 selection. The browser handles pinch zoom and panning on touch screens.
 Desktop zoom changes the text size and reflows the grid. Cmd or Ctrl with
 `0` resets both text size and browser zoom. Reload starts at 16 px.

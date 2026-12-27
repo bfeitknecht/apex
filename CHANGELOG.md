@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A pinch on a phone zooms the page and does not wrap the text again.
+- On a phone the page fills the space at the bottom, also behind the browser toolbar. The footer stays above the toolbar.
+
 ## [0.1.37] - 2026-12-26
 
 ### Changed

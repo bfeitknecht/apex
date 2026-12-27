@@ -39,7 +39,7 @@ pub(super) fn draw(f: &mut Buffer, app: &App) {
 fn draw_gutter(f: &mut Buffer, page: &PortfolioPage, scroll: usize, height: usize) {
     let end = scroll == page.max_scroll();
     for y in BODY_Y - 1..height {
-        let past_footer = end && y >= BODY_Y && scroll + y - BODY_Y == page.rows.len() - 1;
+        let past_footer = end && y >= BODY_Y && scroll + y - BODY_Y >= page.rows.len() - 1;
         if !past_footer {
             put(f, GUTTER_X, y, "|", DIM);
         }
