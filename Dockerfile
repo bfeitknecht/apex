@@ -40,21 +40,35 @@ COPY browser/boot.js ./browser/boot.js
 RUN typst compile --features html,bundle --format bundle --root . static/site.typ /public
 
 # ---------- the SSH frontend: static musl binary ----------
-# No --platform: the binary must match the target, not the build machine.
-FROM rust:1-alpine AS ssh
+# Cross-compile: an emulated build is more than ten times slower.
+FROM --platform=$BUILDPLATFORM rust:1-bookworm AS ssh
 
-RUN apk add --no-cache build-base
+# clang compiles the C code of `ring` for every target.
+RUN apt-get update && apt-get install -y --no-install-recommends clang && rm -rf /var/lib/apt/lists/*
+
+ARG TARGETARCH
+ENV TARGET_CC=clang \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
 
 WORKDIR /work
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 COPY content ./content
-RUN cargo build --release --features ssh --bin ssh
+RUN set -eu \
+ && case "${TARGETARCH}" in \
+      amd64) target=x86_64-unknown-linux-musl ;; \
+      arm64) target=aarch64-unknown-linux-musl ;; \
+      *) echo "no target for ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && rustup target add "$target" \
+ && cargo build --locked --release --features ssh --bin ssh --target "$target" \
+ && cp "target/$target/release/ssh" /apex-ssh
 
 # ---------- runtime ----------
 FROM joseluisq/static-web-server:2.44.4-alpine AS runtime
 
-COPY --from=ssh /work/target/release/ssh /usr/local/bin/apex-ssh
+COPY --from=ssh /apex-ssh /usr/local/bin/apex-ssh
 # In this order: the static index.html replaces the one from Trunk.
 COPY --from=dynamic /dist /public
 COPY --from=static /public /public
