@@ -267,7 +267,7 @@ fn touch(window: &web_sys::Window, state: &Shared) {
     let (press, press_state) = (start.clone(), state.clone());
     listen(window, "touchstart", true, move |event: TouchEvent| {
         press_state.borrow_mut().touching = true;
-        let zoomed = viewport.as_ref().is_some_and(|v| v.scale() > 1.0);
+        let zoomed = viewport.as_ref().is_some_and(super::zoomed);
         let single = event.touches().length() == 1 && !zoomed;
         press.set(event.touches().item(0).filter(|_| single).map(|point| {
             let (x, y) = (point.client_x() as f64, point.client_y() as f64);

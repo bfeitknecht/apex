@@ -1,9 +1,9 @@
 use ratatui::buffer::Buffer;
 use ratatui::style::{Modifier, Style};
 
-use super::portfolio::FIXED_SECTIONS;
+use super::portfolio::{BODY_X, FIXED_SECTIONS};
 use super::theme::{
-    hyperlink, put, put_selected, put_styled, ruler, DIM, INK, MUTED, PAPER, SHOW_URLS,
+    hyperlink, put, put_heading, put_selected, put_styled, ruler, DIM, INK, MUTED, PAPER, SHOW_URLS,
 };
 use crate::app::{App, Focus, Target};
 use crate::content::{self, Link};
@@ -209,19 +209,27 @@ fn active_items(app: &App) -> (Option<NavItem>, Option<NavItem>) {
 /// The width of the rail. The gutter line follows it.
 pub const RAIL_WIDTH: usize = 5;
 /// The screen row of the first item, and the rows per item.
-const RAIL_ROW: usize = 4;
+const RAIL_ROW: usize = HEADER_ROWS;
 const RAIL_STEP: usize = 2;
 
-/// The logo and the divider above a page that the browser scrolls.
+/// The logo, the current heading and the divider, above a page that the browser
+/// scrolls.
 pub fn draw_header(f: &mut Buffer, app: &App) {
     f.reset();
     draw_logo(f, app);
     put(f, RAIL_WIDTH, LOGO_ROW, "|", DIM);
+    put_heading(
+        f,
+        BODY_X,
+        LOGO_ROW,
+        app.page().heading_at(app.scroll_offset),
+    );
     let width = (f.area.width as usize).saturating_sub(1);
     put(f, 1, LOGO_ROW + 1, &ruler(width, [RAIL_WIDTH - 1]), DIM);
 }
 
-/// The navigation below the header: one letter per item, and the gutter line.
+/// The navigation below the header: one letter per item with a divider below it,
+/// and the gutter line.
 /// Only the text of the page scrolls.
 pub fn draw_rail(f: &mut Buffer, app: &App) {
     f.reset();
@@ -232,7 +240,8 @@ pub fn draw_rail(f: &mut Buffer, app: &App) {
     for (index, (item, label)) in items().iter().enumerate() {
         let current = lights_up(*item, app.nav_index());
         let selected = current || hovered == Some(*item) || focused == Some(*item);
-        let y = RAIL_ROW - HEADER_ROWS + index * RAIL_STEP;
+        let y = index * RAIL_STEP;
+        put(f, 1, y + 1, &ruler(RAIL_WIDTH, [RAIL_WIDTH - 1]), DIM);
         if current {
             put_selected(f, LOGO_COLUMNS.start, y, ">", true);
         }
@@ -242,7 +251,7 @@ pub fn draw_rail(f: &mut Buffer, app: &App) {
 
 /// The item at row `y`. `None` above the first item: the logo.
 pub fn rail_item_at(y: usize) -> Option<Option<NavItem>> {
-    match (y + RAIL_STEP - 1).checked_sub(RAIL_ROW) {
+    match y.checked_sub(RAIL_ROW) {
         None => Some(None),
         Some(rows) => items().get(rows / RAIL_STEP).map(|(item, _)| Some(*item)),
     }

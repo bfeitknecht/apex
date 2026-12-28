@@ -12,6 +12,8 @@ pub fn section_count() -> usize {
     FIXED_SECTIONS + content::PROFILE.sections.len()
 }
 
+/// A heading and the blank row below it.
+const HEADING_ROWS: usize = 2;
 /// First screen row of the page.
 pub const BODY_Y: usize = 4;
 /// Screen columns of the body text and of the footer.
@@ -61,8 +63,10 @@ impl PageRow {
 
 pub struct PortfolioPage {
     pub rows: Vec<PageRow>,
-    /// First row of every section.
+    /// The scroll position of every section.
     pub offsets: Vec<usize>,
+    /// The scroll position from which each heading is out of view, and its text.
+    headings: Vec<(usize, String)>,
     pub links: Vec<PageLink>,
     /// Row of the footer divider.
     pub footer_start: usize,
@@ -104,6 +108,14 @@ impl PortfolioPage {
         scroll..end.min(scroll + self.viewport + extra)
     }
 
+    /// The last heading above the text at `scroll`, for the header of the rail.
+    pub fn heading_at(&self, scroll: usize) -> &str {
+        self.headings
+            .iter()
+            .rfind(|(from, _)| *from <= scroll)
+            .map_or("", |(_, text)| text)
+    }
+
     /// The rows of the rail, when the browser scrolled `scroll` rows. It ends
     /// above the divider of the footer.
     pub fn rail_height(&self, scroll: usize) -> usize {
@@ -136,12 +148,18 @@ pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage 
         ..Builder::default()
     };
     let mut offsets = vec![
-        page.section(|page| about(page, profile)),
+        page.section(|page| about(page, profile, rail)),
         page.section(|page| projects(page, profile)),
         page.section(|page| contact(page, profile)),
     ];
     for (index, section) in profile.sections.iter().enumerate() {
         offsets.push(page.section(|page| prose(page, section, FIXED_SECTIONS + index)));
+    }
+    if rail {
+        // The header shows the heading: go to the text below it.
+        for offset in &mut offsets[1..] {
+            *offset += HEADING_ROWS;
+        }
     }
     // Every section can scroll to the top, even on a tall screen.
     let last = offsets.last().copied().unwrap_or_default();
@@ -153,6 +171,7 @@ pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage 
     PortfolioPage {
         rows: page.rows,
         offsets,
+        headings: page.headings,
         links: page.links,
         footer_start,
         footer_marks,
@@ -161,8 +180,13 @@ pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage 
     }
 }
 
-fn about(page: &mut Builder, profile: &Profile) {
-    page.heading("= 0xbf.ch");
+fn about(page: &mut Builder, profile: &Profile, rail: bool) {
+    let title = "= 0xbf.ch";
+    if rail {
+        page.headings.push((0, title.to_string()));
+    } else {
+        page.heading(title);
+    }
     page.paragraph(profile.description);
     page.blank();
     page.section_heading(&format!("== {}!", profile.eyebrow), 0);
@@ -222,6 +246,7 @@ struct Builder {
     width: usize,
     rows: Vec<PageRow>,
     links: Vec<PageLink>,
+    headings: Vec<(usize, String)>,
 }
 
 impl Builder {
@@ -247,6 +272,8 @@ impl Builder {
     }
 
     fn heading(&mut self, text: &str) {
+        let hidden = self.rows.len() + HEADING_ROWS;
+        self.headings.push((hidden, text.to_string()));
         self.rows.push(PageRow {
             text: text.to_string(),
             heading: true,

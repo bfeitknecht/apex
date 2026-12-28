@@ -72,7 +72,8 @@ changes the visible state. The renderer skips idle frames.
 On a touch screen the browser scrolls the document. `#grid` then holds the
 whole page, painted once, so a scroll needs no code to stay smooth. iOS runs
 page code at 30 fps in Low Power Mode. `#screen` sticks to the top. Its
-`#overlay` holds the header with the divider, or the help. `#rail` holds the
+`#overlay` holds the header with the current heading
+(`PortfolioPage::heading_at`), or the help. `#rail` holds the
 navigation and the gutter line. Only the text scrolls. `#screen` needs its CSS
 background: Safari paints the area behind the clock with it. Safari looks for an
 element that sticks to the top over 90% of the width, in

@@ -87,6 +87,16 @@ pub fn put_styled(f: &mut Buffer, x: usize, y: usize, s: &str, style: Style) {
 pub fn put(f: &mut Buffer, x: usize, y: usize, s: &str, fg: Color) {
     put_styled(f, x, y, s, text_style(fg));
 }
+
+/// Write a section heading. Its label, such as `<work>`, is darker.
+pub fn put_heading(f: &mut Buffer, x: usize, y: usize, text: &str) {
+    put(f, x, y, text, WHITE);
+    if let Some(start) = text.find('<') {
+        let column = text[..start].chars().count();
+        put(f, x + column, y, &text[start..], MUTED);
+    }
+}
+
 /// Write `s` as a selectable label: bright and bold when selected.
 pub fn put_selected(f: &mut Buffer, x: usize, y: usize, s: &str, selected: bool) {
     let style = if selected {

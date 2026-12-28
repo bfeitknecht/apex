@@ -78,22 +78,38 @@ fn the_rail_navigates_next_to_the_page() {
         let mut buffer = ratatui::buffer::Buffer::empty(area);
         ui::draw_rail(&mut buffer, app);
         assert_eq!(buffer[(5, 0)].symbol(), "|");
-        (0..14).map(|y| buffer[(x, y)].symbol().trim()).collect()
+        (0..12)
+            .step_by(2)
+            .map(|y| buffer[(x, y)].symbol().trim())
+            .collect()
     };
     assert_eq!(column(&app, 3), "apcwbg");
-    for (section, y) in [(0, 4), (1, 6), (2, 8), (3, 10), (4, 12), (5, 14)] {
+    for (section, y) in [(0, 3), (1, 5), (2, 7), (3, 9), (4, 11), (5, 13)] {
         assert_eq!(app.click(3, y), None);
         assert_eq!(app.nav_index(), section);
         assert_eq!(app.scroll_offset, app.page().offsets[section]);
         assert_eq!(column(&app, 2), ">");
-        // The whole width of the rail and the row above a letter are its target.
-        assert!(app.hover(0, y - 1));
+        // The whole width of the rail and the divider below a letter are its target.
+        assert!(app.hover(0, y + 1));
     }
     app.click(3, 1);
     assert_eq!(app.scroll_offset, 0);
     assert!(!app.hover(3, 15), "nothing below the last letter");
     assert!(!app.hover(20, 1), "the header holds no links");
     let page = app.page();
+    assert_eq!(page.heading_at(0), "= 0xbf.ch");
+    for (offset, label) in page.offsets[1..]
+        .iter()
+        .zip(["projects", "contact", "work"])
+    {
+        let label = format!("<{label}>");
+        assert!(page.heading_at(*offset).ends_with(&label));
+        assert!(!page.heading_at(offset - 1).ends_with(&label));
+        assert!(
+            page.rows[offset - 2].text.ends_with(&label),
+            "it was in view"
+        );
+    }
     let link = page.links[0];
     let (x, y) = (page.row_x(link.row) + link.start, ui::BODY_Y + link.row);
     let full = page.rail_height(0);

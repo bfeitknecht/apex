@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- On a touch screen the header shows the heading of the text in view, next to the logo. Dividers separate the letters on the left.
+
+### Fixed
+
+- A touch scroll no longer comes to rest between two lines.
+
 ## [0.1.44] - 2026-12-28
 
 ### Changed

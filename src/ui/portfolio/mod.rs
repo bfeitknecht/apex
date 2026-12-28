@@ -6,10 +6,11 @@ use ratatui::style::Modifier;
 
 use super::nav;
 use super::theme::{
-    add_modifier, hyperlink, put, put_selected, ruler, DIM, MUTED, SHOW_URLS, WHITE,
+    add_modifier, hyperlink, put, put_heading, put_selected, ruler, DIM, MUTED, SHOW_URLS,
 };
 use crate::app::{App, Focus, Target};
 
+pub(super) use page::BODY_X;
 pub use page::{
     portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
     FIXED_SECTIONS, FOOTER_X,
@@ -52,10 +53,10 @@ fn draw_row(f: &mut Buffer, app: &App, index: usize, y: usize) {
     let page = app.page();
     let row = &page.rows[index];
     let x = page.row_x(index);
-    put(f, x, y, &row.text, if row.heading { WHITE } else { MUTED });
-    if let Some(start) = row.text.find('<').filter(|_| row.heading) {
-        let column = row.text[..start].chars().count();
-        put(f, x + column, y, &row.text[start..], MUTED);
+    if row.heading {
+        put_heading(f, x, y, &row.text);
+    } else {
+        put(f, x, y, &row.text, MUTED);
     }
     if index > page.footer_start {
         for (column, _) in row.text.chars().enumerate().filter(|(_, ch)| *ch == '|') {

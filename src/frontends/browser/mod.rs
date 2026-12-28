@@ -7,7 +7,7 @@ use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::JsCast;
 use web_sys::{
     AddEventListenerOptions, Document, Element, EventTarget, HtmlCanvasElement, HtmlElement,
-    ScrollBehavior, ScrollToOptions,
+    ScrollBehavior, ScrollToOptions, VisualViewport,
 };
 
 use crate::app::App;
@@ -44,6 +44,9 @@ const MAX_ZOOM: f64 = 4.0;
 /// A page that did not move for this long is at rest.
 const REST_MS: f64 = 100.0;
 
+/// Safari can ignore a scroll from code while the page still slows down.
+const SETTLE_TRIES: u8 = 4;
+
 struct Browser {
     app: App,
     metrics: Metrics,
@@ -58,8 +61,8 @@ struct Browser {
     followed: Option<(usize, f64)>,
     /// When the visitor last scrolled the page.
     scrolled_ms: f64,
-    /// The page moved and did not go to a whole row yet.
-    unsettled: bool,
+    /// How often [`Browser::settle`] still tries to go to a whole row.
+    settle_tries: u8,
     touching: bool,
 }
 
@@ -153,12 +156,9 @@ impl Browser {
                     (((now + 1.0) / height).max(0.0) as usize).min(self.app.page().max_scroll());
                 let shown = |browser: &Self| {
                     let app = &browser.app;
-                    (
-                        app.nav_index(),
-                        app.focus,
-                        app.hovered,
-                        browser.rail_height(),
-                    )
+                    let heading = app.page().heading_at(app.scroll_offset).to_string();
+                    let nav = (app.nav_index(), app.focus, app.hovered);
+                    (heading, nav, browser.rail_height())
                 };
                 let before = shown(self);
                 self.app.navigate(target as i32 - row as i32);
@@ -167,7 +167,7 @@ impl Browser {
                 self.dirty |= before != shown(self);
                 self.followed = Some((target, now));
                 self.scrolled_ms = js_sys::Date::now();
-                self.unsettled = true;
+                self.settle_tries = SETTLE_TRIES;
             }
             _ => {
                 if let Some(window) = web_sys::window() {
@@ -175,6 +175,8 @@ impl Browser {
                 }
                 self.fraction = 0.0;
                 self.followed = Some((row, position()));
+                self.scrolled_ms = js_sys::Date::now();
+                self.settle_tries = SETTLE_TRIES;
                 self.dirty = true;
             }
         }
@@ -183,25 +185,35 @@ impl Browser {
     /// Glide to the nearest row after the native scroll. CSS scroll snap would
     /// take the momentum away.
     fn settle(&mut self, position: f64) {
-        let resting = js_sys::Date::now() - self.scrolled_ms > REST_MS;
-        if !self.unsettled || self.touching || !resting {
+        let now = js_sys::Date::now();
+        if self.settle_tries == 0 || self.touching || now - self.scrolled_ms < REST_MS {
             return;
         }
         let Some(window) = web_sys::window() else {
             return;
         };
-        if window.visual_viewport().is_some_and(|v| v.scale() > 1.0) {
+        if window.visual_viewport().is_some_and(|v| zoomed(&v)) {
             return;
         }
-        self.unsettled = false;
         let target = (position / self.metrics.height).round() * self.metrics.height;
-        if (target - position).abs() >= 1.0 {
-            let options = ScrollToOptions::new();
-            options.set_top(target);
-            options.set_behavior(ScrollBehavior::Smooth);
-            window.scroll_to_with_scroll_to_options(&options);
+        if (target - position).abs() < 1.0 {
+            self.settle_tries = 0;
+            return;
         }
+        let options = ScrollToOptions::new();
+        options.set_top(target);
+        if self.settle_tries == SETTLE_TRIES {
+            options.set_behavior(ScrollBehavior::Smooth);
+        }
+        window.scroll_to_with_scroll_to_options(&options);
+        self.settle_tries -= 1;
+        self.scrolled_ms = now;
     }
+}
+
+/// Whether the visitor zoomed in. Safari does not always report exactly 1.
+fn zoomed(viewport: &VisualViewport) -> bool {
+    viewport.scale() > 1.01
 }
 
 /// Open `url` in the way the visitor expects.
@@ -301,7 +313,7 @@ fn run(document: &Document) -> Result<(), String> {
         fraction: 0.0,
         followed: None,
         scrolled_ms: 0.0,
-        unsettled: false,
+        settle_tries: 0,
         touching: false,
     }));
     input::install(document, &state);
