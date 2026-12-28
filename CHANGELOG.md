@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone the page text no longer shows behind the clock, above the top bar.
+
 ## [0.1.41] - 2026-12-28
 
 ### Changed

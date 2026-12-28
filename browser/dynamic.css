@@ -43,6 +43,15 @@ canvas {
   pointer-events: none;
   z-index: 5;
 }
+/* Safari shows the page behind the status bar: hide it above the top bar. */
+#screen::before {
+  content: "";
+  position: absolute;
+  top: -10rem;
+  width: 100%;
+  height: calc(10rem + 1px);
+  background: #000;
+}
 #viewport,
 #overlay,
 #grid,
@@ -108,6 +117,9 @@ canvas {
 @media (prefers-color-scheme: light) {
   html,
   body {
+    background: #fff;
+  }
+  #screen::before {
     background: #fff;
   }
   #lichen-pixels {
