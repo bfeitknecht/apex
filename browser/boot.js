@@ -28,7 +28,7 @@
   try {
     const font = new FontFace(
       "Commit Mono",
-      "url(/CommitMono-400-Regular.otf)",
+      "url(/CommitMono-400-Regular.woff2)",
     );
     document.fonts.add(font);
     const [{ default: start }, wasm, css] = await Promise.all([

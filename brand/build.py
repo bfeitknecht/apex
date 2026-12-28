@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["pillow>=11"]
+# dependencies = ["fonttools[woff]>=4", "pillow>=11"]
 # ///
 """Render the brand assets and copy the public icons to static/assets."""
 
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from fontTools.ttLib import TTFont
 from PIL import Image
 
 BRAND = Path(__file__).resolve().parent
@@ -44,6 +45,11 @@ def typst(
 
 
 def main() -> None:
+    # Typst needs the OTF. The site serves the WOFF2.
+    font = TTFont(FONTS / "CommitMono-400-Regular.otf")
+    font.flavor = "woff2"
+    font.save(FONTS / "CommitMono-400-Regular.woff2")
+
     (BRAND / "png").mkdir(exist_ok=True)
     for shape, name in SHAPES.items():
         inputs = {"shape": shape}

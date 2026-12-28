@@ -22,7 +22,7 @@ for name in (
     "apex_bg.wasm",
     "dynamic.css",
     "cursor.js",
-    "CommitMono-400-Regular.otf",
+    "CommitMono-400-Regular.woff2",
 ):
     if (root / name).read_bytes() != (Path("dist") / name).read_bytes():
         raise SystemExit(f"Published {name} differs from the browser build")

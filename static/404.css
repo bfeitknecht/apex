@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Commit Mono";
-  src: url("/CommitMono-400-Regular.otf") format("opentype");
+  src: url("/CommitMono-400-Regular.woff2") format("woff2");
 }
 
 html {
