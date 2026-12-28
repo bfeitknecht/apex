@@ -88,7 +88,7 @@ fn the_rail_navigates_next_to_the_page() {
         assert_eq!(app.click(3, y), None);
         assert_eq!(app.nav_index(), section);
         assert_eq!(app.scroll_offset, app.page().offsets[section]);
-        assert_eq!(column(&app, 2), ">");
+        assert_eq!(column(&app, 2), "*");
         // The whole width of the rail and the divider below a letter are its target.
         assert!(app.hover(0, y + 1));
     }

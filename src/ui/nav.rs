@@ -243,7 +243,7 @@ pub fn draw_rail(f: &mut Buffer, app: &App) {
         let y = index * RAIL_STEP;
         put(f, 1, y + 1, &ruler(RAIL_WIDTH, [RAIL_WIDTH - 1]), DIM);
         if current {
-            put_selected(f, LOGO_COLUMNS.start, y, ">", true);
+            put_selected(f, LOGO_COLUMNS.start, y, "*", true);
         }
         put_selected(f, LOGO_COLUMNS.end - 1, y, &initial(label), selected);
     }

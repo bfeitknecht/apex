@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Touch screens have a layout of their own. The logo, the current heading, a divider and one letter per section on the left stay in place. Only the text scrolls. Each letter goes to its section, and a `>` marks the current one.
+- Touch screens have a layout of their own. The logo, the current heading, a divider and one letter per section on the left stay in place. Only the text scrolls. Each letter goes to its section, and a `*` marks the current one.
 - Each section has an address with its navigation label: `/work` and `/#work` open the section. The same goes for `about`, `projects`, `contact`, `blog` and `gallery`, in both versions.
 - Each section heading shows its address as a Typst label: `== hire me <work>`.
 
