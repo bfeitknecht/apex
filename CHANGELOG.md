@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-28
+
 ### Changed
 
 - On a touch screen the header shows the heading of the text in view, next to the logo. Dividers separate the letters on the left.
