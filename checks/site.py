@@ -41,7 +41,7 @@ for html in (index, error):
         )
 
 projects = tomllib.loads(Path("content/projects.toml").read_text())["project"]
-section = re.search(r'<section class="projects">(.*?)</section>', index, re.DOTALL)
+section = re.search(r'<section[^>]* class="projects">(.*?)</section>', index, re.DOTALL)
 expected = [(p["url"], p["name"]) for p in projects if p["url"]]
 if (
     not section
@@ -61,3 +61,12 @@ profile = tomllib.loads(Path("content/profile.toml").read_text())
 for link in profile["link"]:
     if f'href="{link["url"]}">{link["label"]}</a>' not in index:
         raise SystemExit(f"Missing destination: {link['label']}")
+
+server = tomllib.loads(Path("sws.toml").read_text())["advanced"]["redirects"]
+labels = ["about", "projects", "contact"]
+labels += [link.get("nav", link["label"]) for link in profile["link"]]
+if server[0]["source"] != "/{" + ",".join(labels) + "}":
+    raise SystemExit("The section addresses in sws.toml differ from the navigation")
+for label in labels:
+    if f'id="{label}"' not in index:
+        raise SystemExit(f"The static page has no #{label}")

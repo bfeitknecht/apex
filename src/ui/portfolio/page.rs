@@ -11,8 +11,9 @@ pub fn section_count() -> usize {
     FIXED_SECTIONS + content::PROFILE.sections.len()
 }
 
-/// First screen row of the page.
-pub const BODY_Y: usize = 4;
+/// First screen row of the page, below the top bar or next to the rail.
+const BODY_Y: usize = 4;
+const RAIL_BODY_Y: usize = 1;
 /// Screen columns of the body text and of the footer.
 pub const BODY_X: usize = 8;
 pub const FOOTER_X: usize = 7;
@@ -68,6 +69,10 @@ pub struct PortfolioPage {
     /// Columns of the `+` marks in the divider.
     pub footer_marks: Vec<usize>,
     pub viewport: usize,
+    /// The browser scrolls this page by pixels, next to the rail.
+    pub rail: bool,
+    /// First screen row of the page.
+    pub top: usize,
 }
 
 impl PortfolioPage {
@@ -91,9 +96,9 @@ impl PortfolioPage {
     }
 
     /// Rows on screen, and `extra` rows below them. The footer shows only at
-    /// the end of the page, unless the page scrolls by pixels (`continuous`).
-    pub fn visible_rows(&self, scroll: usize, extra: usize, continuous: bool) -> Range<usize> {
-        let end = if continuous || scroll == self.max_scroll() {
+    /// the end of the page, unless the page scrolls by pixels.
+    pub fn visible_rows(&self, scroll: usize, extra: usize) -> Range<usize> {
+        let end = if self.rail || scroll == self.max_scroll() {
             self.rows.len()
         } else {
             self.footer_start
@@ -101,9 +106,9 @@ impl PortfolioPage {
         scroll..end.min(scroll + self.viewport + extra)
     }
 
-    pub fn link_at(&self, scroll: usize, x: usize, y: usize, continuous: bool) -> Option<usize> {
-        let row = scroll + y.checked_sub(BODY_Y)?;
-        if row >= self.footer_start && !continuous && scroll != self.max_scroll() {
+    pub fn link_at(&self, scroll: usize, x: usize, y: usize) -> Option<usize> {
+        let row = scroll + y.checked_sub(self.top)?;
+        if row >= self.footer_start && !self.rail && scroll != self.max_scroll() {
             return None;
         }
         let column = x.checked_sub(self.row_x(row))?;
@@ -113,9 +118,10 @@ impl PortfolioPage {
     }
 }
 
-pub fn portfolio_page(width: usize, height: usize) -> PortfolioPage {
+pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage {
     let profile = &content::PROFILE;
-    let viewport = height.saturating_sub(BODY_Y).max(1);
+    let top = if rail { RAIL_BODY_Y } else { BODY_Y };
+    let viewport = height.saturating_sub(top).max(1);
     let mut page = Builder {
         width: width.saturating_sub(BODY_X + 4).max(1),
         ..Builder::default()
@@ -142,6 +148,8 @@ pub fn portfolio_page(width: usize, height: usize) -> PortfolioPage {
         footer_start,
         footer_marks,
         viewport,
+        rail,
+        top,
     }
 }
 

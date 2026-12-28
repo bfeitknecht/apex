@@ -91,12 +91,24 @@ impl Browser {
 
     /// The cell under the CSS pixel `(x, y)`.
     pub fn cell_at(&self, x: f64, y: f64) -> (usize, usize) {
-        let body = (ui::BODY_Y as f64) * self.metrics.height;
-        let y = if y >= body { y + self.offset() } else { y };
-        (
-            (x.max(0.0) / self.metrics.width) as usize,
-            (y.max(0.0) / self.metrics.height) as usize,
-        )
+        let column = (x.max(0.0) / self.metrics.width) as usize;
+        // The rail does not scroll.
+        let y = if column < ui::RAIL_WIDTH {
+            y
+        } else {
+            y + self.offset()
+        };
+        (column, (y.max(0.0) / self.metrics.height) as usize)
+    }
+
+    /// Go to the section in the fragment of the address, such as `#work`.
+    fn open_fragment(&mut self) {
+        let hash = web_sys::window().and_then(|window| window.location().hash().ok());
+        let section = hash.and_then(|hash| ui::section_named(hash.trim_start_matches('#')));
+        if let Some(section) = section {
+            self.app.select_section(section);
+            self.dirty = true;
+        }
     }
 
     /// Run a key command. Returns the URL to open.
@@ -319,7 +331,10 @@ fn run(document: &Document) -> Result<(), String> {
                 browser.app.resize(columns, rows);
             }
             let touch = touch.as_ref().is_some_and(web_sys::MediaQueryList::matches);
-            browser.app.continuous = touch;
+            browser.app.set_rail(touch);
+            if last_display.is_none() {
+                browser.open_fragment();
+            }
             if touch {
                 let length =
                     browser.app.page().max_scroll() as f64 * browser.metrics.height + viewport.1;
@@ -333,7 +348,7 @@ fn run(document: &Document) -> Result<(), String> {
             let display = (viewport, browser.metrics, light);
             let changed = std::mem::take(&mut browser.dirty) || last_display != Some(display);
             last_display = Some(display);
-            // The browser scrolls the page. The overlay holds only the top bar.
+            // The browser scrolls the page. The overlay holds only the rail.
             let scrolls = touch && browser.smooth();
             let app = &mut browser.app;
             let colony = app.view == View::Lichen && !app.help;
@@ -353,16 +368,25 @@ fn run(document: &Document) -> Result<(), String> {
                 app.tick(elapsed);
             }
             if changed && !colony {
-                let height = if scrolls { ui::BODY_Y as u16 } else { rows };
-                buffer.resize(Rect::new(0, 0, columns, height));
-                ui::draw(&mut buffer, &browser.app);
-                if touch {
-                    let bar = f64::from(height) * browser.metrics.height;
-                    let height = if scrolls { bar } else { viewport.1 };
-                    overlay.paint(browser.metrics, &buffer, (viewport.0, height), light);
+                let metrics = browser.metrics;
+                if scrolls {
+                    let (width, height) = (ui::RAIL_WIDTH as u16, ui::rail_height() as u16);
+                    buffer.resize(Rect::new(0, 0, width, height));
+                    ui::draw_rail(&mut buffer, &browser.app);
+                    let size = (
+                        f64::from(width) * metrics.width,
+                        f64::from(height) * metrics.height,
+                    );
+                    overlay.paint(metrics, &buffer, size, light);
                 } else {
-                    page.paint(browser.metrics, &buffer, viewport, light);
-                    mirror.sync(&buffer, browser.metrics);
+                    buffer.resize(Rect::new(0, 0, columns, rows));
+                    ui::draw(&mut buffer, &browser.app);
+                    if touch {
+                        overlay.paint(metrics, &buffer, viewport, light);
+                    } else {
+                        page.paint(metrics, &buffer, viewport, light);
+                        mirror.sync(&buffer, metrics);
+                    }
                 }
                 // The page behind the help does not scroll.
                 let action = if browser.smooth() { "auto" } else { "none" };
@@ -374,7 +398,7 @@ fn run(document: &Document) -> Result<(), String> {
                 let content = (display, app.focus, app.hovered);
                 if last_page != Some(content) {
                     last_page = Some(content);
-                    let height = ui::BODY_Y + app.page().rows.len();
+                    let height = app.page().top + app.page().rows.len();
                     buffer.resize(Rect::new(0, 0, columns, height as u16));
                     ui::draw_page(&mut buffer, app);
                     let height = height as f64 * browser.metrics.height;

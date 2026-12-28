@@ -20,3 +20,9 @@ headers = { Content-Type = "text/plain; charset=utf-8", Content-Disposition = "i
 [[advanced.rewrites]]
 source = "/cv"
 destination = "/cv.pdf"
+
+# One address per section. The labels are those of the navigation.
+[[advanced.redirects]]
+source = "/{about,projects,contact,work,blog,gallery}"
+destination = "/#$1"
+kind = 302

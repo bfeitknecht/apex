@@ -11,11 +11,11 @@ use super::theme::{
 use crate::app::{App, Focus, Target};
 
 pub use page::{
-    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
-    FIXED_SECTIONS, FOOTER_X,
+    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, FIXED_SECTIONS,
+    FOOTER_X,
 };
 
-const GUTTER_X: usize = 5;
+const GUTTER_X: usize = nav::RAIL_WIDTH;
 
 pub(super) fn draw(f: &mut Buffer, app: &App) {
     nav::draw(f, app);
@@ -26,9 +26,9 @@ pub(super) fn draw_body(f: &mut Buffer, app: &App, scroll: usize) {
     let (width, height) = (f.area.width as usize, f.area.height as usize);
     let page = app.page();
     draw_gutter(f, page, scroll, height);
-    let extra = height.saturating_sub(BODY_Y + page.viewport);
-    for row in page.visible_rows(scroll, extra, app.continuous) {
-        let y = BODY_Y + row - scroll;
+    let extra = height.saturating_sub(page.top + page.viewport);
+    for row in page.visible_rows(scroll, extra) {
+        let y = page.top + row - scroll;
         if row == page.footer_start {
             let marks = page.footer_marks.iter().copied();
             put(f, 1, y, &ruler(width.saturating_sub(1), marks), DIM);
@@ -40,8 +40,8 @@ pub(super) fn draw_body(f: &mut Buffer, app: &App, scroll: usize) {
 
 /// The gutter runs to the bottom, except over the empty last row of the page.
 fn draw_gutter(f: &mut Buffer, page: &PortfolioPage, scroll: usize, height: usize) {
-    for y in BODY_Y - 1..height {
-        let past_footer = y >= BODY_Y && scroll + y - BODY_Y >= page.rows.len() - 1;
+    for y in page.top - 1..height {
+        let past_footer = y >= page.top && scroll + y - page.top >= page.rows.len() - 1;
         if !past_footer {
             put(f, GUTTER_X, y, "|", DIM);
         }

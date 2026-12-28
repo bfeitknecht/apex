@@ -6,14 +6,14 @@
 
 #let link(url, label) = if url == "" { label } else { html.a(href: url, label) }
 
-#html.header({
+#html.header(id: "about", {
   html.h1(lower(profile.name))
   html.p(profile.description.trim().replace("\n", " "))
   html.p(profile.about.trim().replace("\n", " "))
 })
 
 #html.main({
-  html.section(class: "projects", {
+  html.section(id: "projects", class: "projects", {
     html.h1("projects")
     html.p([
       Have a look at all the more or less cool things I've created!
@@ -26,7 +26,7 @@
     )
   })
 
-  html.section({
+  html.section(id: "contact", {
     html.h1("contact")
     html.p([
       You can reach me in any of the ways listed below. I appreciate human written natural language.
@@ -47,7 +47,10 @@
     html.p([
       Check out my other personal outlets.
     ])
-    html.ul(for row in profile.link { html.li(link(row.url, row.label)) })
+    // The addresses that the dynamic version has for its sections.
+    html.ul(for row in profile.link {
+      html.li(id: row.at("nav", default: row.label), link(row.url, row.label))
+    })
   })
 
   html.section({

@@ -34,7 +34,7 @@ canvas {
 #dynamic-shell {
   position: relative;
 }
-/* Stays in place over the page: the top bar, the help and the colony. */
+/* Stays in place over the page: the rail, the help and the colony. */
 #screen {
   position: sticky;
   top: 0;
@@ -42,15 +42,6 @@ canvas {
   height: 100svh;
   pointer-events: none;
   z-index: 5;
-}
-/* Safari shows the page behind the status bar: hide it above the top bar. */
-#screen::before {
-  content: "";
-  position: absolute;
-  bottom: 100%;
-  width: 100%;
-  height: 100%;
-  background: #000;
 }
 #viewport,
 #overlay,
@@ -117,9 +108,6 @@ canvas {
 @media (prefers-color-scheme: light) {
   html,
   body {
-    background: #fff;
-  }
-  #screen::before {
     background: #fff;
   }
   #lichen-pixels {

@@ -16,6 +16,13 @@ pub enum Target {
 impl App {
     fn target_at(&self, x: usize, y: usize) -> Option<Target> {
         match self.view {
+            View::Portfolio(_) if self.page().rail && x < ui::RAIL_WIDTH => {
+                ui::rail_item_at(y).map(|item| item.map_or(Target::Logo, Target::Nav))
+            }
+            View::Portfolio(_) if self.page().rail => self
+                .page()
+                .link_at(self.scroll_offset, x, y)
+                .map(Target::Link),
             View::Portfolio(_) if y == ui::LOGO_ROW && ui::LOGO_COLUMNS.contains(&x) => {
                 Some(Target::Logo)
             }
@@ -24,7 +31,7 @@ impl App {
             }
             View::Portfolio(_) => self
                 .page()
-                .link_at(self.scroll_offset, x, y, self.continuous)
+                .link_at(self.scroll_offset, x, y)
                 .map(Target::Link),
             _ => None,
         }

@@ -12,14 +12,17 @@ use ratatui::buffer::Buffer;
 use crate::app::{App, View};
 
 pub use document::{document_lines, document_max_scroll};
-pub use nav::{nav_entries, nav_item_at, NavEntry, NavItem, HEADER_ROWS, LOGO_COLUMNS, LOGO_ROW};
+pub use nav::{
+    draw_rail, nav_entries, nav_item_at, rail_height, rail_item_at, section_named, NavEntry,
+    NavItem, HEADER_ROWS, LOGO_COLUMNS, LOGO_ROW, RAIL_WIDTH,
+};
 pub use portfolio::{
-    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
-    FIXED_SECTIONS, FOOTER_X,
+    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, FIXED_SECTIONS,
+    FOOTER_X,
 };
 pub use theme::PAPER;
 
-/// Draw the whole portfolio page below an empty top bar, for a frontend that
+/// Draw the whole portfolio page without the navigation, for a frontend that
 /// scrolls it as one image.
 pub fn draw_page(frame: &mut Buffer, app: &App) {
     frame.reset();

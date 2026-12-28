@@ -27,8 +27,6 @@ pub struct App {
     height: usize,
     page: ui::PortfolioPage,
     pub help: bool,
-    /// The page scrolls by pixels, so the footer scrolls in with it.
-    pub continuous: bool,
 
     pub scroll_offset: usize,
     pub document_scroll: usize,
@@ -68,9 +66,8 @@ impl App {
             view: View::Portfolio(0),
             width,
             height,
-            page: ui::portfolio_page(width, height),
+            page: ui::portfolio_page(width, height, false),
             help: false,
-            continuous: false,
             scroll_offset: 0,
             document_scroll: 0,
             focus: None,
@@ -88,8 +85,19 @@ impl App {
         }
         self.width = width;
         self.height = height;
+        self.lay_out(self.page.rail);
+    }
+
+    /// Show the navigation as a rail next to a page that the browser scrolls.
+    pub fn set_rail(&mut self, rail: bool) {
+        if rail != self.page.rail {
+            self.lay_out(rail);
+        }
+    }
+
+    fn lay_out(&mut self, rail: bool) {
         // Wrapping can change the number of rows that belong to one link.
-        let page = ui::portfolio_page(width, height);
+        let page = ui::portfolio_page(self.width, self.height, rail);
         if let Some(Focus::Link(index)) = self.focus {
             self.focus = self
                 .page

@@ -34,6 +34,9 @@ is a build input. `checks/site.py` checks the assembled site.
 - `Trunk.toml` keeps asset names stable. The inline boot script needs
   these names before Trunk runs. `sws.toml` makes clients revalidate them
   and rewrites `/cv` to `/cv.pdf`.
+- `sws.toml` redirects `/work` to `/#work`, and so on for each navigation
+  label. The static page has these ids. `Browser::open_fragment` reads the
+  fragment in the dynamic version. `checks/site.py` compares the labels.
 - `/?static` skips the upgrade. Without JavaScript or WebAssembly the
   static page remains usable. Otherwise the script loads the module,
   WebAssembly, CSS and font together. It mounts the canvases before Rust
@@ -69,7 +72,8 @@ changes the visible state. The renderer skips idle frames.
 On a touch screen the browser scrolls the document. `#grid` then holds the
 whole page, painted once, so a scroll needs no code to stay smooth. iOS runs
 page code at 30 fps in Low Power Mode. `#screen` sticks to the top. Its
-`#overlay` holds the top bar, or the help. `Browser::follow` keeps the page
+`#overlay` holds the rail (the navigation in the columns left of the gutter), or
+the help. No text scrolls under the rail: Safari shows the page behind the clock. `Browser::follow` keeps the page
 position and `App::scroll_offset` together: a scroll moves the app, and a
 command moves the page. `Browser::settle` glides to a whole row when the page
 is at rest. Do not use CSS scroll snap: iOS then loses the momentum.

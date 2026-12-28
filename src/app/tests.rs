@@ -6,7 +6,7 @@ fn scrolling_sections_and_footer() {
     for (width, height) in [(120, 40), (40, 40), (32, 20)] {
         let mut app = App::new();
         app.resize(width, height);
-        let page = ui::portfolio_page(width as usize, height as usize);
+        let page = ui::portfolio_page(width as usize, height as usize, false);
         assert!(page.max_scroll() > 0);
         for (index, offset) in page.offsets.iter().enumerate() {
             app.select_section(index);
@@ -50,7 +50,7 @@ fn line_keys_and_hover_hit_testing() {
     assert_eq!(app.hovered, Some(Target::Nav(ui::NavItem::Section(1))));
     app.click(nav_x, 1);
     assert_eq!(app.nav_index(), 1);
-    let page = ui::portfolio_page(80, 24);
+    let page = ui::portfolio_page(80, 24, false);
     let link = &page.links[0];
     let (x, y) = (8 + link.start, 4 + link.row - app.scroll_offset);
     assert!(app.hover(x, y));
@@ -65,6 +65,38 @@ fn line_keys_and_hover_hit_testing() {
     assert!(!app.hover(2, 1)); // the logo: the cell cursor inverts it
     app.click(2, 1);
     assert_eq!(app.scroll_offset, 0);
+}
+
+#[test]
+fn the_rail_navigates_next_to_the_page() {
+    let mut app = App::new();
+    app.resize(40, 40);
+    app.set_rail(true);
+    let column = |app: &App, x: u16| -> String {
+        let area = ratatui::layout::Rect::new(0, 0, 5, ui::rail_height() as u16);
+        let mut buffer = ratatui::buffer::Buffer::empty(area);
+        ui::draw_rail(&mut buffer, app);
+        (4..area.height)
+            .map(|y| buffer[(x, y)].symbol().trim())
+            .collect()
+    };
+    assert_eq!(column(&app, 3), "apcwbg");
+    for (section, y) in [(0, 4), (1, 6), (2, 8)] {
+        app.click(3, y);
+        assert_eq!(app.nav_index(), section);
+        assert_eq!(app.scroll_offset, app.page().offsets[section]);
+        assert_eq!(column(&app, 2), ">");
+        // The whole width of the rail and the row above a letter are its target.
+        assert!(app.hover(0, y - 1));
+    }
+    let links = content::PROFILE.links;
+    assert_eq!(app.click(3, 10), Some(links[0].url));
+    app.click(3, 1);
+    assert_eq!(app.scroll_offset, 0);
+    assert!(!app.hover(3, ui::rail_height()));
+    let page = app.page();
+    let link = page.links[0];
+    assert!(app.hover(page.row_x(link.row) + link.start, page.top + link.row));
 }
 
 #[test]
@@ -152,7 +184,7 @@ fn footer_documents_open_inside_the_terminal_and_return() {
         app.resize(width, height);
         app.key('G');
         let original_scroll = app.scroll_offset;
-        let page = ui::portfolio_page(width as usize, height as usize);
+        let page = ui::portfolio_page(width as usize, height as usize, false);
         for document in [Document::Age, Document::Pgp, Document::Me] {
             let target = ui::LinkTarget::Document(document);
             let index = page
@@ -275,9 +307,9 @@ fn terminal_links_are_osc8_hyperlinks() {
             top.contains(&osc8(
                 &url,
                 &if link.is_subdomain() {
-                    format!("({})", link.label)
+                    format!("({})", link.nav)
                 } else {
-                    link.label.to_string()
+                    link.nav.to_string()
                 }
             )),
             "{url}"
@@ -309,7 +341,7 @@ fn terminal_links_are_osc8_hyperlinks() {
 #[test]
 fn footer_ring_links_cover_their_labels_at_every_width() {
     for width in [40usize, 52, 64, 80, 120] {
-        let page = ui::portfolio_page(width, 30);
+        let page = ui::portfolio_page(width, 30, false);
         let label = |link: &ui::PageLink| -> String {
             page.rows[link.row]
                 .text

@@ -4,6 +4,8 @@
 #[derive(Clone, Copy, Debug)]
 pub struct Link {
     pub label: &'static str,
+    /// The label in the navigation.
+    pub nav: &'static str,
     pub url: &'static str,
 }
 
@@ -150,7 +152,14 @@ mod tests {
 
     #[test]
     fn only_other_hosts_of_the_site_are_subdomains() {
-        let is_subdomain = |url| Link { label: "", url }.is_subdomain();
+        let is_subdomain = |url| {
+            Link {
+                label: "",
+                nav: "",
+                url,
+            }
+            .is_subdomain()
+        };
         assert!(is_subdomain("https://blog.0xbf.ch/posts"));
         assert!(!is_subdomain("https://0xbf.ch/cv"));
         assert!(!is_subdomain("https://github.com/0xbf.ch"));

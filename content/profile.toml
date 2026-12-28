@@ -37,9 +37,10 @@ see some of my captured snapshots and more aesthetically inclined things
 created over an everlasting artistic period at my *gallery*.
 '''
 
-# The destinations, in display order.
+# The destinations, in display order. `nav` replaces the label in the navigation.
 [[link]]
 label = "cv"
+nav = "work"
 url = "https://0xbf.ch/cv"
 
 [[link]]

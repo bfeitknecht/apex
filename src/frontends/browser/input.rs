@@ -42,6 +42,10 @@ pub(super) fn install(document: &Document, state: &Shared) {
         gesture(&window, state, &pinch);
     }
     touch(&window, state);
+    let state = state.clone();
+    listen(&window, "hashchange", true, move |_: Event| {
+        state.borrow_mut().open_fragment();
+    });
 }
 
 /// Run `action` on the state and open the URL it returns, after the borrow.

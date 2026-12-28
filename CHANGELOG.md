@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Each section has an address with its navigation label: `/work` and `/#work` open the section. The same goes for `about`, `projects`, `contact`, `blog` and `gallery`, in both versions.
+
+### Changed
+
+- On a touch screen the navigation is a rail on the left, with one letter per section and a `>` at the current one. The page scrolls next to it, not under it.
+- The navigation says `work` for the CV. The section, the link in the text and `/cv` keep their names.
+
 ## [0.1.42] - 2026-12-28
 
 ### Fixed

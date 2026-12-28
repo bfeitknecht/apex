@@ -11,6 +11,7 @@ mod text;
 #[derive(serde::Deserialize)]
 struct Entry {
     label: String,
+    nav: Option<String>,
     #[serde(default)]
     url: String,
 }
@@ -66,7 +67,12 @@ fn links(entries: &[Entry]) -> String {
     let mut out = String::from("&[");
     for entry in entries {
         let (label, url) = (entry.label.trim(), entry.url.trim());
-        write!(out, "Link {{ label: {label:?}, url: {url:?} }},").unwrap();
+        let nav = entry.nav.as_deref().unwrap_or(label);
+        write!(
+            out,
+            "Link {{ label: {label:?}, nav: {nav:?}, url: {url:?} }},"
+        )
+        .unwrap();
     }
     out + "]"
 }

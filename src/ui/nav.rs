@@ -38,8 +38,8 @@ fn items() -> Vec<(NavItem, String)> {
         .enumerate()
         .map(|(slot, link)| {
             let label = match link.is_subdomain() {
-                true => format!("({})", link.label),
-                false => link.label.to_string(),
+                true => format!("({})", link.nav),
+                false => link.nav.to_string(),
             };
             (NavItem::Destination(slot), label)
         });
@@ -175,9 +175,7 @@ fn lights_up(item: NavItem, section: usize) -> bool {
     }
 }
 
-/// The logo, the top bar and the rule under it.
-pub(super) fn draw(f: &mut Buffer, app: &App) {
-    let width = f.area.width as usize;
+fn draw_logo(f: &mut Buffer, app: &App) {
     // As the brand mark, in every scheme: a white caret on black, a black @ on white.
     let mut caret = Style::default()
         .fg(PAPER)
@@ -187,12 +185,14 @@ pub(super) fn draw(f: &mut Buffer, app: &App) {
         caret = caret.add_modifier(Modifier::UNDERLINED);
     }
     let at = caret.add_modifier(Modifier::REVERSED);
-    if width > LOGO_COLUMNS.end - 1 {
+    if f.area.width as usize >= LOGO_COLUMNS.end {
         put_styled(f, LOGO_COLUMNS.start, LOGO_ROW, "^", caret);
         put_styled(f, LOGO_COLUMNS.start + 1, LOGO_ROW, "@", at);
     }
-    put(f, FIRST_COLUMN - 2, LOGO_ROW, "|", DIM);
+}
 
+/// The items that the focus and the pointer light up.
+fn active_items(app: &App) -> (Option<NavItem>, Option<NavItem>) {
     // The focused logo also lights the first section.
     let focused = match app.focus {
         Some(Focus::Logo) => Some(NavItem::Section(0)),
@@ -203,6 +203,58 @@ pub(super) fn draw(f: &mut Buffer, app: &App) {
         Some(Target::Nav(item)) => Some(item),
         _ => None,
     };
+    (focused, hovered)
+}
+
+/// The width of the rail. The gutter line of the page follows it.
+pub const RAIL_WIDTH: usize = 5;
+/// The row of the first item, and the rows per item.
+const RAIL_ROW: usize = 4;
+const RAIL_STEP: usize = 2;
+
+/// The navigation for a page that the browser scrolls: one letter per item, in
+/// columns that hold no text. Nothing scrolls under it.
+pub fn draw_rail(f: &mut Buffer, app: &App) {
+    f.reset();
+    draw_logo(f, app);
+    let (focused, hovered) = active_items(app);
+    for (index, (item, label)) in items().iter().enumerate() {
+        let current = lights_up(*item, app.nav_index());
+        let selected = current || hovered == Some(*item) || focused == Some(*item);
+        let y = RAIL_ROW + index * RAIL_STEP;
+        if current {
+            put_selected(f, LOGO_COLUMNS.start, y, ">", true);
+        }
+        put_selected(f, LOGO_COLUMNS.end - 1, y, &initial(label), selected);
+    }
+}
+
+pub fn rail_height() -> usize {
+    RAIL_ROW + items().len() * RAIL_STEP
+}
+
+/// The item at row `y`. `None` above the first item: the logo.
+pub fn rail_item_at(y: usize) -> Option<Option<NavItem>> {
+    match (y + RAIL_STEP - 1).checked_sub(RAIL_ROW) {
+        None => Some(None),
+        Some(rows) => items().get(rows / RAIL_STEP).map(|(item, _)| Some(*item)),
+    }
+}
+
+/// The section that the navigation label `slug` belongs to.
+pub fn section_named(slug: &str) -> Option<usize> {
+    let (item, _) = items()
+        .into_iter()
+        .find(|(_, label)| label.trim_matches(['(', ')']) == slug)?;
+    (0..super::section_count()).find(|&section| lights_up(item, section))
+}
+
+/// The logo, the top bar and the rule under it.
+pub(super) fn draw(f: &mut Buffer, app: &App) {
+    let width = f.area.width as usize;
+    draw_logo(f, app);
+    put(f, FIRST_COLUMN - 2, LOGO_ROW, "|", DIM);
+    let (focused, hovered) = active_items(app);
     let section = app.nav_index();
     let entries = nav_entries(width, section);
     for entry in &entries {
@@ -241,10 +293,17 @@ mod tests {
     fn a_narrow_bar_keeps_the_current_entry_in_full() {
         assert_eq!(
             labels(120, 1),
-            ["about", "projects", "contact", "cv", "(blog)", "(gallery)"]
+            [
+                "about",
+                "projects",
+                "contact",
+                "work",
+                "(blog)",
+                "(gallery)"
+            ]
         );
-        assert_eq!(labels(40, 1), ["a", "projects", "c", "c", "b", "g"]);
-        assert_eq!(labels(40, 5), ["a", "p", "c", "c", "b", "(gallery)"]);
+        assert_eq!(labels(40, 1), ["a", "projects", "c", "w", "b", "g"]);
+        assert_eq!(labels(40, 5), ["a", "p", "c", "w", "b", "(gallery)"]);
         assert_eq!(labels(30, 1), ["...", "projects", "..."]);
         assert_eq!(labels(30, 0), ["about", "..."]);
         assert_eq!(labels(20, 1), ["...", "p", "..."]);
@@ -268,10 +327,21 @@ mod tests {
         };
         assert_eq!(lit(0), ["about"]);
         assert_eq!(lit(2), ["contact"]);
-        assert_eq!(lit(3), ["cv"]);
+        assert_eq!(lit(3), ["work"]);
         assert_eq!(lit(4), ["(blog)"]);
         assert_eq!(lit(5), ["(gallery)"]);
         assert!(lit(section_count()).is_empty(), "the colony lights nothing");
+    }
+
+    #[test]
+    fn labels_name_their_sections() {
+        let slugs = ["about", "projects", "contact", "work", "blog", "gallery"];
+        for (section, slug) in slugs.into_iter().enumerate() {
+            assert_eq!(section_named(slug), Some(section));
+        }
+        for unknown in ["", "cv", "keys", "(blog)"] {
+            assert_eq!(section_named(unknown), None);
+        }
     }
 
     #[test]
