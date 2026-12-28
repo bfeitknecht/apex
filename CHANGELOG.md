@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.41] - 2026-12-28
+
 ### Changed
 
 - `just serve` loads the page again after a change in the page or the app. `--static` serves only the page. `--dynamic` rebuilds only the app. `--port 8081` takes another port.
