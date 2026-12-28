@@ -69,35 +69,38 @@ _assets: (browser "--release")
 brand:
     uv run brand/build.py
 
-# Build the document root and serve it with the shipped sws.toml on :8080 (`--static`, `--dynamic`).
-[positional-arguments]
-serve *flags:
+# Serve the site with live reload and the shipped sws.toml on http://127.0.0.1:8080 (`--static`: without the app).
+[arg("static", long, value="yes")]
+serve port="8080" static="no":
     #!/usr/bin/env sh
     set -eu
-    root=public
-    case "$*" in
-        --static)
-            # Keep old wasm files out of the static preview.
-            root=target/static-preview
-            mkdir -p "$root"
-            typst compile --features html,bundle --format bundle --root . static/site.typ "$root"
-            typst watch --features html,bundle --format bundle --no-serve \
-                --root . static/site.typ "$root" &
-            watch=$!
-            # sh runs the watcher with SIGINT ignored: stop it on the way out.
-            trap 'kill "$watch" 2>/dev/null' EXIT
-            trap 'exit 130' INT TERM ;;
-        --dynamic)
-            [ -f public/index.html ] || just static
-            just _assets ;;
-        "") just build ;;
-        *) echo "usage: just serve [--static|--dynamic]" >&2; exit 1 ;;
-    esac
-    port="${PORT:-8080}"
-    echo "serving on http://127.0.0.1:${port}/"
-    SERVER_HOST=127.0.0.1 SERVER_PORT="$port" SERVER_ROOT="$root" \
+    root=target/preview
+    rm -rf "$root"
+    mkdir -p "$root"
+    typst compile --features html,bundle --format bundle --input reload=yes --root . static/site.typ "$root"
+    pids=
+    # sh runs the watchers with SIGINT ignored: stop them on the way out.
+    trap 'kill $pids 2>/dev/null' EXIT
+    trap 'exit 130' INT TERM
+    typst watch --features html,bundle --format bundle --no-serve --input reload=yes \
+        --root . static/site.typ "$root" &
+    pids="$!"
+    if [ {{ quote(static) }} = no ]; then
+        just browser --release
+        copy() { for file in dist/*; do case "$file" in *.html) ;; *) cp "$file" "$root/" ;; esac; done; }
+        copy
+        trunk watch --release -w src -w browser -w content -w assets -w build.rs -w Cargo.toml &
+        pids="$pids $!"
+        # Trunk writes to dist: copy each new build over the page.
+        while sleep 1; do
+            if [ dist/apex_bg.wasm -nt "$root/apex_bg.wasm" ]; then copy; fi
+        done &
+        pids="$pids $!"
+    fi
+    echo "serving on http://127.0.0.1:{{ port }}/"
+    SERVER_HOST=127.0.0.1 SERVER_PORT={{ quote(port) }} SERVER_ROOT="$root" \
         SERVER_ERROR_PAGE_404="$root/404.html" SERVER_CONFIG_FILE=sws.toml \
-        SERVER_CACHE_CONTROL_HEADERS=false SERVER_LOG_LEVEL=info \
+        SERVER_CACHE_CONTROL_HEADERS=false SERVER_LOG_LEVEL=warn \
         static-web-server
 
 # Build the container image. `--run` also starts it on :8080 and :2222.

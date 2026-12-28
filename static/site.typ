@@ -24,6 +24,7 @@
     // Inline, after the content: the static version paints first, and the
     // dynamic version starts without one more request.
     if boot { html.script(read("../browser/boot.js")) }
+    if "reload" in sys.inputs { html.script(read("../browser/reload.js")) }
   })
 })
 
