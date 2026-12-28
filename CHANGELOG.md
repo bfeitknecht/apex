@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-28
+
 ### Added
 
 - Each section has an address with its navigation label: `/work` and `/#work` open the section. The same goes for `about`, `projects`, `contact`, `blog` and `gallery`, in both versions.
@@ -16,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On a touch screen the navigation is a rail on the left, with one letter per section and a `>` at the current one. The page scrolls next to it, not under it. Each letter goes to its section.
 - The navigation says `work` for the CV. The section, the link in the text and `/cv` keep their names. `work` goes to its section, which holds the link.
 - An asterisk marks the links to other sites in the top bar: `*blog` and `*gallery`, not `(blog)` and `(gallery)`.
-- The site loads Commit Mono as WOFF2: 46 KB, was 275 KB.
+- The site loads Commit Mono as WOFF2: 48 KB, was 275 KB.
 
 ## [0.1.42] - 2026-12-28
 
