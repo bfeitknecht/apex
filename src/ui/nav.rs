@@ -12,10 +12,8 @@ use crate::content::{self, Link};
 
 const SECTIONS: [&str; FIXED_SECTIONS] = ["about", "projects", "contact"];
 
-/// Follows the label of a link to another site. `brand/build.py` adds it to the font.
-const EXTERNAL: char = '↗';
-
-/// Every item of the bar and its full label, in order.
+/// Every item of the bar and its full label, in order. Brackets mark a link to
+/// another site.
 fn items() -> Vec<(NavItem, String)> {
     let sections = SECTIONS
         .iter()
@@ -27,7 +25,7 @@ fn items() -> Vec<(NavItem, String)> {
         .enumerate()
         .map(|(slot, link)| {
             let label = match link.is_subdomain() {
-                true => format!("{}{EXTERNAL}", link.nav),
+                true => format!("[{}]", link.nav),
                 false => link.nav.to_string(),
             };
             (NavItem::Destination(slot), label)
@@ -206,7 +204,7 @@ pub fn rail_item_at(y: usize) -> Option<Option<NavItem>> {
 pub fn section_named(slug: &str) -> Option<usize> {
     let (item, _) = items()
         .into_iter()
-        .find(|(_, label)| label.trim_end_matches(EXTERNAL) == slug)?;
+        .find(|(_, label)| label.trim_matches(['[', ']']) == slug)?;
     section_of(item)
 }
 
@@ -216,7 +214,7 @@ pub(super) fn section_label(section: usize) -> String {
         .into_iter()
         .find(|(item, _)| lights_up(*item, section))
         .map_or_else(String::new, |(_, label)| {
-            label.trim_end_matches(EXTERNAL).to_string()
+            label.trim_matches(['[', ']']).to_string()
         })
 }
 
@@ -281,8 +279,8 @@ mod tests {
         assert_eq!(lit(0), ["about"]);
         assert_eq!(lit(2), ["contact"]);
         assert_eq!(lit(3), ["work"]);
-        assert_eq!(lit(4), ["blog↗"]);
-        assert_eq!(lit(5), ["gallery↗"]);
+        assert_eq!(lit(4), ["[blog]"]);
+        assert_eq!(lit(5), ["[gallery]"]);
         assert!(lit(section_count()).is_empty(), "the colony lights nothing");
     }
 
@@ -293,7 +291,7 @@ mod tests {
             assert_eq!(section_named(slug), Some(section));
             assert_eq!(section_label(section), slug);
         }
-        for unknown in ["", "cv", "keys", "blog↗"] {
+        for unknown in ["", "cv", "keys", "[blog]"] {
             assert_eq!(section_named(unknown), None);
         }
     }
