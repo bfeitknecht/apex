@@ -127,7 +127,8 @@ impl Browser {
                 let target =
                     (((now + 1.0) / height).max(0.0) as usize).min(self.app.page().max_scroll());
                 self.app.navigate(target as i32 - row as i32);
-                self.fraction = (now / height - target as f64).max(0.0);
+                let rest = now - target as f64 * height;
+                self.fraction = if rest < 1.0 { 0.0 } else { rest / height };
                 self.followed = Some((target, now));
                 self.scrolled_ms = js_sys::Date::now();
                 input::clear_selection();
@@ -219,6 +220,8 @@ fn run(document: &Document) -> Result<(), String> {
         .get_element_by_id("dynamic-shell")
         .and_then(|element| element.dyn_into().ok())
         .ok_or("no #dynamic-shell")?;
+    let screen = document.get_element_by_id("screen").ok_or("no #screen")?;
+    let snaps = document.get_element_by_id("snaps").ok_or("no #snaps")?;
     let surface = canvas.clone();
     let mut painter = Painter::new(canvas, painter::BASE_FONT).ok_or("no 2D context")?;
     let metrics = painter.metrics();
@@ -280,11 +283,19 @@ fn run(document: &Document) -> Result<(), String> {
             let touch = touch.as_ref().is_some_and(web_sys::MediaQueryList::matches);
             browser.app.continuous = touch;
             if touch {
-                let rows = browser.app.page().max_scroll() as f64;
-                let length = rows * browser.metrics.height + viewport.1;
-                if last_length != Some(length) {
-                    last_length = Some(length);
+                // The extra steps bring the footer above a toolbar that stays large.
+                let (row, visible) = (browser.metrics.height, size(&screen).1);
+                let hidden = ((viewport.1 - visible) / row).max(0.0).ceil() as usize;
+                let steps = browser.app.page().max_scroll() + hidden;
+                let length = steps as f64 * row + visible;
+                if last_length != Some((length, row)) {
+                    last_length = Some((length, row));
                     let _ = shell.style().set_property("height", &format!("{length}px"));
+                    // One snap point per row: a scroll always ends on a whole line.
+                    let points: String = (0..=steps)
+                        .map(|step| format!("<i style=\"top:{}px\"></i>", step as f64 * row))
+                        .collect();
+                    snaps.set_inner_html(&points);
                 }
                 browser.follow(&shell);
             }

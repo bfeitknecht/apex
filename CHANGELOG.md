@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On a touch screen a scroll ends on a whole line again.
+
 ## [0.1.39] - 2026-12-28
 
 ### Changed

@@ -71,6 +71,7 @@ shows the page behind it. `#dynamic-shell` has the height of the whole page.
 `#screen` sticks to the top and holds the layers. `Browser::follow` keeps
 the page position and `App::scroll_offset` together: a scroll moves the app,
 and a command moves the page. `Browser::fraction` holds the rest of a row.
+`#snaps` has one scroll snap point per row, so a scroll ends on a whole line.
 Elsewhere the document does not scroll and the app moves by whole rows.
 
 The grid takes its size from `#grid` (`100lvh`). Do not use `innerWidth`

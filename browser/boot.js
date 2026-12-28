@@ -43,7 +43,7 @@
     const shell = document.createElement("div");
     shell.id = "dynamic-shell";
     shell.innerHTML =
-      '<div id="screen"><canvas id="grid"></canvas>' +
+      '<div id="snaps"></div><div id="screen"><canvas id="grid"></canvas>' +
       '<canvas id="lichen-pixels" width="320" height="200"></canvas>' +
       '<pre id="selectable-text"></pre>' +
       '<div id="cell-cursor" aria-hidden="true"></div>' +

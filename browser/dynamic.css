@@ -28,9 +28,19 @@ canvas {
     overscroll-behavior: auto;
     scrollbar-width: none;
   }
+  html {
+    scroll-snap-type: y mandatory;
+  }
   #dynamic-shell {
+    position: relative;
     overflow: clip;
   }
+}
+#snaps i {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
 }
 #screen {
   position: sticky;
