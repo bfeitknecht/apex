@@ -20,6 +20,9 @@ The mark has one form for every theme: black shape, white `^`, white box, black
 | `favicon.ico`                                       | 16, 32, 48, 64 px, rounded                                                                                                                                                                                 |
 | `palette.css`                                       | the palette as `light-dark()` custom properties                                                                                                                                                            |
 
+`just brand` also builds `assets/CommitMono-400-Regular.woff2` from the OTF. It adds
+`↗` (U+2197), which Commit Mono does not have: its `→`, turned by 45 degrees.
+
 `just brand` also writes what 0xbf.ch serves: `static/assets/favicon.{svg,ico}` and
 `apple-touch-icon.png` (rounded), and `static/assets/mark.svg` (round).
 

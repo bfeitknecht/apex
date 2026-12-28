@@ -5,10 +5,15 @@
 """Render the brand assets and copy the public icons to static/assets."""
 
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
 
+from fontTools.misc.transform import Identity
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from PIL import Image
 
@@ -44,9 +49,43 @@ def typst(
     subprocess.run([*cmd, str(BRAND / source), str(out)], check=True)
 
 
+def add_north_east_arrow(font: TTFont) -> None:
+    """Add U+2197, which Commit Mono does not have: its right arrow, turned by 45 degrees."""
+    name, source = "arrowupright", "arrowright"
+    glyphs = font.getGlyphSet()
+    width = glyphs[source].width
+    turn = Identity.rotate(math.radians(45))
+    bounds = BoundsPen(glyphs)
+    glyphs[source].draw(TransformPen(bounds, turn))
+    left, bottom, right, top = bounds.bounds
+    original = BoundsPen(glyphs)
+    glyphs[source].draw(original)
+    # In the middle of the cell, at the height of the right arrow.
+    x = (width - left - right) / 2
+    y = (original.bounds[1] + original.bounds[3] - bottom - top) / 2
+    pen = T2CharStringPen(width, glyphs)
+    glyphs[source].draw(TransformPen(pen, Identity.translate(x, y).transform(turn)))
+
+    top_dict = font["CFF "].cff[0]
+    outlines = top_dict.CharStrings
+    order = font.getGlyphOrder()
+    outlines.charStringsIndex.append(
+        pen.getCharString(top_dict.Private, top_dict.GlobalSubrs)
+    )
+    outlines.charStrings[name] = len(outlines.charStringsIndex) - 1
+    if name not in top_dict.charset:
+        top_dict.charset.append(name)
+    font.setGlyphOrder([*(glyph for glyph in order if glyph != name), name])
+    font["hmtx"][name] = (width, round(left + x))
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap[0x2197] = name
+
+
 def main() -> None:
     # Typst needs the OTF. The site serves the WOFF2.
-    font = TTFont(FONTS / "CommitMono-400-Regular.otf")
+    font = TTFont(FONTS / "CommitMono-400-Regular.otf", recalcTimestamp=False)
+    add_north_east_arrow(font)
     font.flavor = "woff2"
     font.save(FONTS / "CommitMono-400-Regular.woff2")
 
