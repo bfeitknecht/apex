@@ -72,6 +72,11 @@ impl App {
                 self.select_section(0);
                 None
             }
+            // The rail stays in the page. The section holds the link.
+            Target::Nav(item) if self.page().rail => {
+                self.select_section(ui::section_of(item)?);
+                None
+            }
             Target::Nav(NavItem::Section(index)) => {
                 self.select_section(index);
                 None

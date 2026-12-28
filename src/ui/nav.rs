@@ -246,6 +246,11 @@ pub fn section_named(slug: &str) -> Option<usize> {
     let (item, _) = items()
         .into_iter()
         .find(|(_, label)| label.trim_matches(['(', ')']) == slug)?;
+    section_of(item)
+}
+
+/// The section that lights `item` up.
+pub fn section_of(item: NavItem) -> Option<usize> {
     (0..super::section_count()).find(|&section| lights_up(item, section))
 }
 

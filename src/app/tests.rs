@@ -81,16 +81,14 @@ fn the_rail_navigates_next_to_the_page() {
             .collect()
     };
     assert_eq!(column(&app, 3), "apcwbg");
-    for (section, y) in [(0, 4), (1, 6), (2, 8)] {
-        app.click(3, y);
+    for (section, y) in [(0, 4), (1, 6), (2, 8), (3, 10), (4, 12), (5, 14)] {
+        assert_eq!(app.click(3, y), None);
         assert_eq!(app.nav_index(), section);
         assert_eq!(app.scroll_offset, app.page().offsets[section]);
         assert_eq!(column(&app, 2), ">");
         // The whole width of the rail and the row above a letter are its target.
         assert!(app.hover(0, y - 1));
     }
-    let links = content::PROFILE.links;
-    assert_eq!(app.click(3, 10), Some(links[0].url));
     app.click(3, 1);
     assert_eq!(app.scroll_offset, 0);
     assert!(!app.hover(3, ui::rail_height()));

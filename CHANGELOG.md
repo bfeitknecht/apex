@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- On a touch screen the navigation is a rail on the left, with one letter per section and a `>` at the current one. The page scrolls next to it, not under it.
+- On a touch screen the navigation is a rail on the left, with one letter per section and a `>` at the current one. The page scrolls next to it, not under it. Each letter goes to its section.
 - The navigation says `work` for the CV. The section, the link in the text and `/cv` keep their names.
 
 ## [0.1.42] - 2026-12-28
