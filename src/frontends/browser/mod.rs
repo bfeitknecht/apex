@@ -89,11 +89,17 @@ impl Browser {
         }
     }
 
+    fn rail_height(&self) -> usize {
+        let scroll = self.app.scroll_offset + self.fraction.ceil() as usize;
+        self.app.page().rail_height(scroll)
+    }
+
     /// The cell under the CSS pixel `(x, y)`.
     pub fn cell_at(&self, x: f64, y: f64) -> (usize, usize) {
         let column = (x.max(0.0) / self.metrics.width) as usize;
-        // The rail does not scroll.
-        let y = if column < ui::RAIL_WIDTH {
+        // The rail and the header do not scroll.
+        let header = ui::HEADER_ROWS as f64 * self.metrics.height;
+        let y = if column < ui::RAIL_WIDTH || y < header {
             y
         } else {
             y + self.offset()
@@ -145,12 +151,20 @@ impl Browser {
                 // Browsers round the position: accept a row that is a pixel short.
                 let target =
                     (((now + 1.0) / height).max(0.0) as usize).min(self.app.page().max_scroll());
-                let shown = |app: &App| (app.nav_index(), app.focus, app.hovered);
-                let before = shown(&self.app);
+                let shown = |browser: &Self| {
+                    let app = &browser.app;
+                    (
+                        app.nav_index(),
+                        app.focus,
+                        app.hovered,
+                        browser.rail_height(),
+                    )
+                };
+                let before = shown(self);
                 self.app.navigate(target as i32 - row as i32);
-                self.dirty |= before != shown(&self.app);
                 let rest = now - target as f64 * height;
                 self.fraction = if rest < 1.0 { 0.0 } else { rest / height };
+                self.dirty |= before != shown(self);
                 self.followed = Some((target, now));
                 self.scrolled_ms = js_sys::Date::now();
                 self.unsettled = true;
@@ -264,7 +278,11 @@ fn run(document: &Document) -> Result<(), String> {
             .and_then(Painter::new)
             .ok_or_else(|| format!("no #{id} canvas"))
     };
-    let (page, overlay) = (painter("grid")?, painter("overlay")?);
+    let (page, overlay, rail) = (painter("grid")?, painter("overlay")?, painter("rail")?);
+    let screen: HtmlElement = document
+        .get_element_by_id("screen")
+        .and_then(|element| element.dyn_into().ok())
+        .ok_or("no #screen")?;
     let shell: HtmlElement = document
         .get_element_by_id("dynamic-shell")
         .and_then(|element| element.dyn_into().ok())
@@ -348,7 +366,7 @@ fn run(document: &Document) -> Result<(), String> {
             let display = (viewport, browser.metrics, light);
             let changed = std::mem::take(&mut browser.dirty) || last_display != Some(display);
             last_display = Some(display);
-            // The browser scrolls the page. The overlay holds only the rail.
+            // The browser scrolls the page. The header and the rail stay.
             let scrolls = touch && browser.smooth();
             let app = &mut browser.app;
             let colony = app.view == View::Lichen && !app.help;
@@ -357,6 +375,7 @@ fn run(document: &Document) -> Result<(), String> {
                 mirror.set_visible(!colony && scrolls == touch);
                 page.set_visible(scrolls == touch);
                 overlay.set_visible(touch && !colony);
+                rail.set_visible(scrolls);
             }
             if app.view == View::Lichen {
                 let cell = lichen.resize(&mut app.lichen, viewport);
@@ -370,14 +389,19 @@ fn run(document: &Document) -> Result<(), String> {
             if changed && !colony {
                 let metrics = browser.metrics;
                 if scrolls {
-                    let (width, height) = (ui::RAIL_WIDTH as u16, ui::rail_height() as u16);
-                    buffer.resize(Rect::new(0, 0, width, height));
+                    let header = ui::HEADER_ROWS as f64 * metrics.height;
+                    buffer.resize(Rect::new(0, 0, columns, ui::HEADER_ROWS as u16));
+                    ui::draw_header(&mut buffer, &browser.app);
+                    overlay.paint(metrics, &buffer, (viewport.0, header), light);
+                    let _ = screen
+                        .style()
+                        .set_property("height", &format!("{header}px"));
+
+                    let (width, height) = (ui::RAIL_WIDTH + 1, browser.rail_height());
+                    buffer.resize(Rect::new(0, 0, width as u16, height as u16));
                     ui::draw_rail(&mut buffer, &browser.app);
-                    let size = (
-                        f64::from(width) * metrics.width,
-                        f64::from(height) * metrics.height,
-                    );
-                    overlay.paint(metrics, &buffer, size, light);
+                    let size = (width as f64 * metrics.width, height as f64 * metrics.height);
+                    rail.paint(metrics, &buffer, size, light);
                 } else {
                     buffer.resize(Rect::new(0, 0, columns, rows));
                     ui::draw(&mut buffer, &browser.app);
@@ -398,7 +422,7 @@ fn run(document: &Document) -> Result<(), String> {
                 let content = (display, app.focus, app.hovered);
                 if last_page != Some(content) {
                     last_page = Some(content);
-                    let height = app.page().top + app.page().rows.len();
+                    let height = ui::BODY_Y + app.page().rows.len();
                     buffer.resize(Rect::new(0, 0, columns, height as u16));
                     ui::draw_page(&mut buffer, app);
                     let height = height as f64 * browser.metrics.height;

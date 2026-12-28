@@ -73,12 +73,12 @@ fn the_rail_navigates_next_to_the_page() {
     app.resize(40, 40);
     app.set_rail(true);
     let column = |app: &App, x: u16| -> String {
-        let area = ratatui::layout::Rect::new(0, 0, 5, ui::rail_height() as u16);
+        let height = app.page().rail_height(app.scroll_offset);
+        let area = ratatui::layout::Rect::new(0, 0, 6, height as u16);
         let mut buffer = ratatui::buffer::Buffer::empty(area);
         ui::draw_rail(&mut buffer, app);
-        (4..area.height)
-            .map(|y| buffer[(x, y)].symbol().trim())
-            .collect()
+        assert_eq!(buffer[(5, 0)].symbol(), "|");
+        (0..14).map(|y| buffer[(x, y)].symbol().trim()).collect()
     };
     assert_eq!(column(&app, 3), "apcwbg");
     for (section, y) in [(0, 4), (1, 6), (2, 8), (3, 10), (4, 12), (5, 14)] {
@@ -91,10 +91,22 @@ fn the_rail_navigates_next_to_the_page() {
     }
     app.click(3, 1);
     assert_eq!(app.scroll_offset, 0);
-    assert!(!app.hover(3, ui::rail_height()));
+    assert!(!app.hover(3, 15), "nothing below the last letter");
+    assert!(!app.hover(20, 1), "the header holds no links");
     let page = app.page();
     let link = page.links[0];
-    assert!(app.hover(page.row_x(link.row) + link.start, page.top + link.row));
+    let (x, y) = (page.row_x(link.row) + link.start, ui::BODY_Y + link.row);
+    let full = page.rail_height(0);
+    assert_eq!(full, 40 + 1 - ui::HEADER_ROWS);
+    assert_eq!(
+        page.rail_height(page.max_scroll()),
+        40 - 3 - ui::HEADER_ROWS
+    );
+    assert!(app.hover(x, y));
+    // The page scrolls through the row below the divider.
+    app.navigate((link.row + 1) as i32);
+    assert!(app.hover(x, ui::HEADER_ROWS));
+    assert!(!app.hover(x, ui::HEADER_ROWS - 1));
 }
 
 #[test]

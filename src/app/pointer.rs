@@ -19,6 +19,7 @@ impl App {
             View::Portfolio(_) if self.page().rail && x < ui::RAIL_WIDTH => {
                 ui::rail_item_at(y).map(|item| item.map_or(Target::Logo, Target::Nav))
             }
+            View::Portfolio(_) if self.page().rail && y < ui::HEADER_ROWS => None,
             View::Portfolio(_) if self.page().rail => self
                 .page()
                 .link_at(self.scroll_offset, x, y)

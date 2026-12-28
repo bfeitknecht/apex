@@ -30,27 +30,37 @@ canvas {
   #dynamic-shell {
     overflow: clip;
   }
+  /* Safari paints the area behind the clock in the background colour of an
+     element that sticks to the top over the full width. Without one, the page
+     shows there. */
+  #screen {
+    background: #000;
+  }
 }
 #dynamic-shell {
   position: relative;
 }
-/* Stays in place over the page: the rail, the help and the colony. */
+/* Stays in place over the page: the header with the rail, the help and the
+   colony. mod.rs sets the height of the header. */
 #screen {
   position: sticky;
   top: 0;
-  height: 100vh;
-  height: 100svh;
+  width: 100%;
   pointer-events: none;
   z-index: 5;
 }
 #viewport,
 #overlay,
+#rail,
 #grid,
 #lichen-pixels,
 #selectable-text {
   position: absolute;
   top: 0;
   left: 0;
+}
+#rail {
+  top: 100%;
 }
 /* Measures the screen without the mobile toolbars. */
 #viewport {
@@ -117,5 +127,10 @@ canvas {
   .selection-rect {
     -webkit-backdrop-filter: grayscale(1) invert(1) brightness(4);
     backdrop-filter: grayscale(1) invert(1) brightness(4);
+  }
+}
+@media (any-pointer: coarse) and (prefers-color-scheme: light) {
+  #screen {
+    background: #fff;
   }
 }

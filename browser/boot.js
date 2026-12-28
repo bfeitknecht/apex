@@ -43,7 +43,7 @@
     const shell = document.createElement("div");
     shell.id = "dynamic-shell";
     shell.innerHTML =
-      '<div id="screen"><div id="viewport"></div><canvas id="overlay"></canvas>' +
+      '<div id="screen"><div id="viewport"></div><canvas id="overlay"></canvas><canvas id="rail"></canvas>' +
       '<canvas id="lichen-pixels" width="320" height="200"></canvas></div>' +
       '<canvas id="grid"></canvas>' +
       '<pre id="selectable-text"></pre>' +

@@ -13,12 +13,12 @@ use crate::app::{App, View};
 
 pub use document::{document_lines, document_max_scroll};
 pub use nav::{
-    draw_rail, nav_entries, nav_item_at, rail_height, rail_item_at, section_named, section_of,
+    draw_header, draw_rail, nav_entries, nav_item_at, rail_item_at, section_named, section_of,
     NavEntry, NavItem, HEADER_ROWS, LOGO_COLUMNS, LOGO_ROW, RAIL_WIDTH,
 };
 pub use portfolio::{
-    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, FIXED_SECTIONS,
-    FOOTER_X,
+    portfolio_page, section_count, LinkTarget, PageLink, PageRow, PortfolioPage, BODY_Y,
+    FIXED_SECTIONS, FOOTER_X,
 };
 pub use theme::PAPER;
 

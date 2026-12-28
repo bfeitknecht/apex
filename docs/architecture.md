@@ -72,8 +72,11 @@ changes the visible state. The renderer skips idle frames.
 On a touch screen the browser scrolls the document. `#grid` then holds the
 whole page, painted once, so a scroll needs no code to stay smooth. iOS runs
 page code at 30 fps in Low Power Mode. `#screen` sticks to the top. Its
-`#overlay` holds the rail (the navigation in the columns left of the gutter), or
-the help. No text scrolls under the rail: Safari shows the page behind the clock. `Browser::follow` keeps the page
+`#overlay` holds the header with the divider, or the help. `#rail` holds the
+navigation and the gutter line. Only the text scrolls. `#screen` needs its CSS
+background: Safari paints the area behind the clock with it. Safari looks for an
+element that sticks to the top over 90% of the width, in
+`LocalFrameView::fixedContainerEdges` of WebKit. `Browser::follow` keeps the page
 position and `App::scroll_offset` together: a scroll moves the app, and a
 command moves the page. `Browser::settle` glides to a whole row when the page
 is at rest. Do not use CSS scroll snap: iOS then loses the momentum.

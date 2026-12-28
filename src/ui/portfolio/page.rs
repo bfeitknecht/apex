@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use super::footer;
+use super::nav::{section_label, HEADER_ROWS};
 use crate::content::{self, Document, Profile, Section};
 use crate::text::{word_columns, wrap_lines};
 
@@ -11,9 +12,8 @@ pub fn section_count() -> usize {
     FIXED_SECTIONS + content::PROFILE.sections.len()
 }
 
-/// First screen row of the page, below the top bar or next to the rail.
-const BODY_Y: usize = 4;
-const RAIL_BODY_Y: usize = 1;
+/// First screen row of the page.
+pub const BODY_Y: usize = 4;
 /// Screen columns of the body text and of the footer.
 pub const BODY_X: usize = 8;
 pub const FOOTER_X: usize = 7;
@@ -71,8 +71,6 @@ pub struct PortfolioPage {
     pub viewport: usize,
     /// The browser scrolls this page by pixels, next to the rail.
     pub rail: bool,
-    /// First screen row of the page.
-    pub top: usize,
 }
 
 impl PortfolioPage {
@@ -106,8 +104,20 @@ impl PortfolioPage {
         scroll..end.min(scroll + self.viewport + extra)
     }
 
+    /// The rows of the rail, when the browser scrolled `scroll` rows. It ends
+    /// above the divider of the footer.
+    pub fn rail_height(&self, scroll: usize) -> usize {
+        let footer = (BODY_Y + self.footer_start).saturating_sub(scroll);
+        // The last row can show in part.
+        footer.min(BODY_Y + self.viewport + 1) - HEADER_ROWS
+    }
+
     pub fn link_at(&self, scroll: usize, x: usize, y: usize) -> Option<usize> {
-        let row = scroll + y.checked_sub(self.top)?;
+        // Rows of the page scroll through the row below the header of the rail.
+        if y < BODY_Y && !self.rail {
+            return None;
+        }
+        let row = (scroll + y).checked_sub(BODY_Y)?;
         if row >= self.footer_start && !self.rail && scroll != self.max_scroll() {
             return None;
         }
@@ -120,8 +130,7 @@ impl PortfolioPage {
 
 pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage {
     let profile = &content::PROFILE;
-    let top = if rail { RAIL_BODY_Y } else { BODY_Y };
-    let viewport = height.saturating_sub(top).max(1);
+    let viewport = height.saturating_sub(BODY_Y).max(1);
     let mut page = Builder {
         width: width.saturating_sub(BODY_X + 4).max(1),
         ..Builder::default()
@@ -131,8 +140,8 @@ pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage 
         page.section(|page| projects(page, profile)),
         page.section(|page| contact(page, profile)),
     ];
-    for section in profile.sections {
-        offsets.push(page.section(|page| prose(page, section)));
+    for (index, section) in profile.sections.iter().enumerate() {
+        offsets.push(page.section(|page| prose(page, section, FIXED_SECTIONS + index)));
     }
     // Every section can scroll to the top, even on a tall screen.
     let last = offsets.last().copied().unwrap_or_default();
@@ -149,7 +158,6 @@ pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage 
         footer_marks,
         viewport,
         rail,
-        top,
     }
 }
 
@@ -157,12 +165,12 @@ fn about(page: &mut Builder, profile: &Profile) {
     page.heading("= 0xbf.ch");
     page.paragraph(profile.description);
     page.blank();
-    page.heading(&format!("== {}!", profile.eyebrow));
+    page.section_heading(&format!("== {}!", profile.eyebrow), 0);
     page.paragraph(profile.about);
 }
 
 fn projects(page: &mut Builder, profile: &Profile) {
-    page.heading("== cool stuff");
+    page.section_heading("== cool stuff", 1);
     for (index, project) in profile.projects.iter().enumerate() {
         let summary = match project.summary {
             "" => String::new(),
@@ -184,15 +192,15 @@ fn projects(page: &mut Builder, profile: &Profile) {
 }
 
 fn contact(page: &mut Builder, profile: &Profile) {
-    page.heading("== get in touch");
+    page.section_heading("== get in touch", 2);
     for contact in profile.contacts {
         let label = (0, contact.label.chars().count());
         page.link_row(format!("{} \\", contact.label), contact.url, label);
     }
 }
 
-fn prose(page: &mut Builder, section: &Section) {
-    page.heading(&format!("== {}", section.title));
+fn prose(page: &mut Builder, section: &Section, index: usize) {
+    page.section_heading(&format!("== {}", section.title), index);
     let mut seen = vec![0; section.links.len()];
     for line in page.wrap(section.text, 0) {
         for (mark, seen) in section.links.iter().zip(&mut seen) {
@@ -244,6 +252,13 @@ impl Builder {
             heading: true,
         });
         self.blank();
+    }
+
+    /// A heading with the navigation label of its section, as a label in Typst.
+    fn section_heading(&mut self, text: &str, section: usize) {
+        let labelled = format!("{text} <{}>", section_label(section));
+        let fits = labelled.chars().count() <= self.width;
+        self.heading(if fits { &labelled } else { text });
     }
 
     fn wrap(&self, text: &str, indent: usize) -> Vec<String> {

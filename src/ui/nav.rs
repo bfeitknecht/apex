@@ -206,31 +206,38 @@ fn active_items(app: &App) -> (Option<NavItem>, Option<NavItem>) {
     (focused, hovered)
 }
 
-/// The width of the rail. The gutter line of the page follows it.
+/// The width of the rail. The gutter line follows it.
 pub const RAIL_WIDTH: usize = 5;
-/// The row of the first item, and the rows per item.
+/// The screen row of the first item, and the rows per item.
 const RAIL_ROW: usize = 4;
 const RAIL_STEP: usize = 2;
 
-/// The navigation for a page that the browser scrolls: one letter per item, in
-/// columns that hold no text. Nothing scrolls under it.
-pub fn draw_rail(f: &mut Buffer, app: &App) {
+/// The logo and the divider above a page that the browser scrolls.
+pub fn draw_header(f: &mut Buffer, app: &App) {
     f.reset();
     draw_logo(f, app);
+    put(f, RAIL_WIDTH, LOGO_ROW, "|", DIM);
+    let width = (f.area.width as usize).saturating_sub(1);
+    put(f, 1, LOGO_ROW + 1, &ruler(width, [RAIL_WIDTH - 1]), DIM);
+}
+
+/// The navigation below the header: one letter per item, and the gutter line.
+/// Only the text of the page scrolls.
+pub fn draw_rail(f: &mut Buffer, app: &App) {
+    f.reset();
+    for y in 0..f.area.height as usize {
+        put(f, RAIL_WIDTH, y, "|", DIM);
+    }
     let (focused, hovered) = active_items(app);
     for (index, (item, label)) in items().iter().enumerate() {
         let current = lights_up(*item, app.nav_index());
         let selected = current || hovered == Some(*item) || focused == Some(*item);
-        let y = RAIL_ROW + index * RAIL_STEP;
+        let y = RAIL_ROW - HEADER_ROWS + index * RAIL_STEP;
         if current {
             put_selected(f, LOGO_COLUMNS.start, y, ">", true);
         }
         put_selected(f, LOGO_COLUMNS.end - 1, y, &initial(label), selected);
     }
-}
-
-pub fn rail_height() -> usize {
-    RAIL_ROW + items().len() * RAIL_STEP
 }
 
 /// The item at row `y`. `None` above the first item: the logo.
@@ -247,6 +254,16 @@ pub fn section_named(slug: &str) -> Option<usize> {
         .into_iter()
         .find(|(_, label)| label.trim_start_matches('*') == slug)?;
     section_of(item)
+}
+
+/// The navigation label of `section`, without the mark of an external link.
+pub(super) fn section_label(section: usize) -> String {
+    items()
+        .into_iter()
+        .find(|(item, _)| lights_up(*item, section))
+        .map_or_else(String::new, |(_, label)| {
+            label.trim_start_matches('*').to_string()
+        })
 }
 
 /// The section that lights `item` up.
@@ -339,6 +356,7 @@ mod tests {
         let slugs = ["about", "projects", "contact", "work", "blog", "gallery"];
         for (section, slug) in slugs.into_iter().enumerate() {
             assert_eq!(section_named(slug), Some(section));
+            assert_eq!(section_label(section), slug);
         }
         for unknown in ["", "cv", "keys", "*blog"] {
             assert_eq!(section_named(unknown), None);

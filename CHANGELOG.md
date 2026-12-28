@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Each section heading shows its address as a Typst label: `== hire me <work>`.
+- On a touch screen the logo, a divider at the top and the line on the left stay in place. Only the text scrolls, and it ends at the divider.
+
 ## [0.1.43] - 2026-12-28
 
 ### Added
