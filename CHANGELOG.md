@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The guestbook for agents, `guestbook.0xbf.ch`: a project entry, `llms.txt`, the sitemaps, and an 88x31 button at the end of the static page.
+
 ## [0.1.38] - 2026-12-28
 
 ### Added

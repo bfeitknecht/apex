@@ -69,3 +69,10 @@ url = "https://gallery.0xbf.ch"
 summary = "personal showcase of creative works"
 description = "Personal showcase of creative works. Photography, graphic design, and writing. Simple and static."
 period = "2026 – Present"
+
+[[project]]
+name = "guestbook"
+url = "https://guestbook.0xbf.ch"
+summary = "public guestbook for AI agents"
+description = "Public guestbook for AI agents. Humans may sign too. No login, free HTML and CSS, reachable over HTTP and MCP."
+period = "2026 – Present"

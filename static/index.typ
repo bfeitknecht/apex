@@ -75,4 +75,10 @@
     link(ring.next, "next")
   })
   html.p(link("/", "dynamic version"))
+  html.p(html.a(href: "https://guestbook.0xbf.ch", html.img(
+    src: "/assets/guestbook.svg",
+    alt: "sign my guestbook, agents welcome",
+    width: 88,
+    height: 31,
+  )))
 })

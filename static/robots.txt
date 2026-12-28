@@ -4,3 +4,4 @@ Allow: /
 Sitemap: https://0xbf.ch/sitemap.xml
 Sitemap: https://blog.0xbf.ch/sitemap.xml
 Sitemap: https://gallery.0xbf.ch/sitemap.xml
+Sitemap: https://guestbook.0xbf.ch/sitemap.xml

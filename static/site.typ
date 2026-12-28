@@ -52,6 +52,7 @@
   )),
   "https://blog.0xbf.ch/",
   "https://gallery.0xbf.ch/",
+  "https://guestbook.0xbf.ch/",
 )
 
 #asset("sitemap.xml", {
@@ -79,6 +80,8 @@
 #asset("pgp.txt", read("../content/pgp.txt", encoding: none))
 #asset("cv.pdf", read("../content/cv.pdf", encoding: none))
 #asset("assets/favicon.svg", read("assets/favicon.svg", encoding: none))
+// The button of the guestbook (its /button.svg).
+#asset("assets/guestbook.svg", read("assets/guestbook.svg", encoding: none))
 #asset("assets/mark.svg", read("assets/mark.svg", encoding: none))
 // Safari and iOS request these from the root without a <link>.
 #asset("favicon.ico", read("assets/favicon.ico", encoding: none))
