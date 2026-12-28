@@ -69,11 +69,14 @@ _assets: (browser "--release")
 brand:
     uv run brand/build.py
 
-# Serve the site with live reload and the shipped sws.toml on http://127.0.0.1:8080 (`--static`: without the app).
+# Serve the site with live reload and the shipped sws.toml on http://127.0.0.1:8080: the page and the app. `--static`: only the page. `--dynamic`: the app, over a page that stays as it is.
+[arg("dynamic", long, value="yes")]
+[arg("port", long)]
 [arg("static", long, value="yes")]
-serve port="8080" static="no":
+serve port="8080" static="" dynamic="":
     #!/usr/bin/env sh
     set -eu
+    if [ -n "{{ static }}" ] && [ -n "{{ dynamic }}" ]; then echo "Use --static or --dynamic. Without a flag you get both." >&2; exit 1; fi
     root=target/preview
     rm -rf "$root"
     mkdir -p "$root"
@@ -82,10 +85,12 @@ serve port="8080" static="no":
     # sh runs the watchers with SIGINT ignored: stop them on the way out.
     trap 'kill $pids 2>/dev/null' EXIT
     trap 'exit 130' INT TERM
-    typst watch --features html,bundle --format bundle --no-serve --input reload=yes \
-        --root . static/site.typ "$root" &
-    pids="$!"
-    if [ {{ quote(static) }} = no ]; then
+    if [ -z "{{ dynamic }}" ]; then
+        typst watch --features html,bundle --format bundle --no-serve --input reload=yes \
+            --root . static/site.typ "$root" &
+        pids="$!"
+    fi
+    if [ -z "{{ static }}" ]; then
         just browser --release
         copy() { for file in dist/*; do case "$file" in *.html) ;; *) cp "$file" "$root/" ;; esac; done; }
         copy
