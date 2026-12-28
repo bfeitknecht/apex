@@ -85,6 +85,18 @@
     }
   });
   document.addEventListener("wheel", hide, { passive: true });
+  // The page scrolls on a touch screen. That also clears a selection.
+  document.addEventListener(
+    "scroll",
+    () => {
+      hide();
+      const selected = window.getSelection();
+      if (selected && !selected.isCollapsed) {
+        selected.removeAllRanges();
+      }
+    },
+    { passive: true },
+  );
 
   // One rect per row, snapped to cells: overlaps would invert twice.
   function selection() {

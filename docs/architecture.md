@@ -84,8 +84,9 @@ is at rest. Do not use CSS scroll snap: iOS then loses the momentum.
 Elsewhere the document does not scroll and the app moves by whole rows.
 
 The grid takes its size from `#viewport` (`100lvh`). Do not use `innerWidth`
-or `scrollY`: Safari changes them during a pinch. A selection moves with the
-page. The browser handles pinch zoom and panning on touch screens.
+or `scrollY`: Safari changes them during a pinch. A scroll clears the
+selection and the cell cursor. A row has a height of whole CSS pixels on a touch
+screen, because Safari rounds scroll positions. The browser handles pinch zoom and panning on touch screens.
 Desktop zoom changes the text size and reflows the grid. Cmd or Ctrl with
 `0` resets both text size and browser zoom. Reload starts at 16 px.
 
@@ -120,4 +121,4 @@ grid size, commands and links.
 - Change the desktop text size. Reset with Cmd+0 or Ctrl+0. Check the
   cursor and selection in both colour schemes.
 - On a phone, select and copy text, swipe, pinch and pan. Check that a
-  swipe moves the highlight with the text and a pinch keeps the line breaks.
+  swipe clears the highlight and a pinch keeps the line breaks.

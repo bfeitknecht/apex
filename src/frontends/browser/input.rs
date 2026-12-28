@@ -288,9 +288,11 @@ fn touch(window: &web_sys::Window, state: &Shared) {
             return;
         };
         let (dx, dy) = (point.client_x() as f64 - x, point.client_y() as f64 - y);
-        let scrolled = state
-            .try_borrow()
-            .is_ok_and(|browser| browser.scrolled_ms > ms - super::REST_MS);
+        // A touch that stops a scroll is no tap, except on the rail.
+        let scrolled = state.try_borrow().is_ok_and(|browser| {
+            let rail = browser.cell_at(x, y).0 < crate::ui::RAIL_WIDTH;
+            browser.scrolled_ms > ms - super::REST_MS && !rail
+        });
         if dx.abs() < TAP_SLOP && dy.abs() < TAP_SLOP && !scrolled {
             // No synthetic click follows: it would click a second time.
             event.prevent_default();

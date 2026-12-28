@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A tap on a letter goes to the exact line of the section on an iPhone. The page no longer wiggles when it comes to rest.
+- A letter also reacts while the page still scrolls.
+- A scroll on a touch screen clears the inverted cell and the selection.
+
 ## [0.1.45] - 2026-12-28
 
 ### Changed

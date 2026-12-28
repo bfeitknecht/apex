@@ -44,6 +44,9 @@ const MAX_ZOOM: f64 = 4.0;
 /// A page that did not move for this long is at rest.
 const REST_MS: f64 = 100.0;
 
+/// The time between two tries to go to a whole row.
+const RETRY_MS: f64 = 400.0;
+
 /// Safari can ignore a scroll from code while the page still slows down.
 const SETTLE_TRIES: u8 = 4;
 
@@ -61,6 +64,8 @@ struct Browser {
     followed: Option<(usize, f64)>,
     /// When the visitor last scrolled the page.
     scrolled_ms: f64,
+    /// When [`Browser::settle`] may act.
+    settle_ms: f64,
     /// How often [`Browser::settle`] still tries to go to a whole row.
     settle_tries: u8,
     touching: bool,
@@ -148,7 +153,7 @@ impl Browser {
         match self.followed {
             Some((last, y)) if last == row => {
                 let now = position();
-                if (now - y).abs() < 0.5 {
+                if (now - y).abs() < 0.01 {
                     return self.settle(now);
                 }
                 // Browsers round the position: accept a row that is a pixel short.
@@ -167,6 +172,7 @@ impl Browser {
                 self.dirty |= before != shown(self);
                 self.followed = Some((target, now));
                 self.scrolled_ms = js_sys::Date::now();
+                self.settle_ms = self.scrolled_ms + REST_MS;
                 self.settle_tries = SETTLE_TRIES;
             }
             _ => {
@@ -175,7 +181,7 @@ impl Browser {
                 }
                 self.fraction = 0.0;
                 self.followed = Some((row, position()));
-                self.scrolled_ms = js_sys::Date::now();
+                self.settle_ms = js_sys::Date::now() + REST_MS;
                 self.settle_tries = SETTLE_TRIES;
                 self.dirty = true;
             }
@@ -186,7 +192,7 @@ impl Browser {
     /// take the momentum away.
     fn settle(&mut self, position: f64) {
         let now = js_sys::Date::now();
-        if self.settle_tries == 0 || self.touching || now - self.scrolled_ms < REST_MS {
+        if self.settle_tries == 0 || self.touching || now < self.settle_ms {
             return;
         }
         let Some(window) = web_sys::window() else {
@@ -196,7 +202,7 @@ impl Browser {
             return;
         }
         let target = (position / self.metrics.height).round() * self.metrics.height;
-        if (target - position).abs() < 1.0 {
+        if (target - position).abs() < 0.1 {
             self.settle_tries = 0;
             return;
         }
@@ -207,7 +213,8 @@ impl Browser {
         }
         window.scroll_to_with_scroll_to_options(&options);
         self.settle_tries -= 1;
-        self.scrolled_ms = now;
+        // Give the glide time to start, or a second one makes the page jump.
+        self.settle_ms = now + RETRY_MS;
     }
 }
 
@@ -313,6 +320,7 @@ fn run(document: &Document) -> Result<(), String> {
         fraction: 0.0,
         followed: None,
         scrolled_ms: 0.0,
+        settle_ms: 0.0,
         settle_tries: 0,
         touching: false,
     }));
@@ -333,6 +341,7 @@ fn run(document: &Document) -> Result<(), String> {
     let mut last_grid = (0, 0);
     let mut last_display = None;
     let mut last_length = None;
+    let mut last_measured = None;
     let mut last_page = None;
 
     // The loop holds itself and runs as long as the page.
@@ -347,9 +356,16 @@ fn run(document: &Document) -> Result<(), String> {
             let viewport = size(&viewport);
             // Zoom and another display change the ratio: measure the cell again,
             // or the cells fall between device pixels and blur.
-            let font = browser.font();
-            if browser.metrics.ratio != painter::ratio() || browser.metrics.font != font {
-                browser.metrics = painter::measure(font);
+            let touch = touch.as_ref().is_some_and(web_sys::MediaQueryList::matches);
+            let measured = (painter::ratio(), browser.font(), touch);
+            if last_measured != Some(measured) {
+                last_measured = Some(measured);
+                browser.metrics = painter::measure(browser.font());
+                if touch {
+                    // Safari rounds a scroll position to a whole pixel. A row of
+                    // 17.67 px would leave a part of the next one in view.
+                    browser.metrics.height = browser.metrics.height.ceil();
+                }
                 browser.followed = None;
                 log!("cell {:?}", browser.metrics);
             }
@@ -360,7 +376,6 @@ fn run(document: &Document) -> Result<(), String> {
                 browser.followed = None;
                 browser.app.resize(columns, rows);
             }
-            let touch = touch.as_ref().is_some_and(web_sys::MediaQueryList::matches);
             browser.app.set_rail(touch);
             if last_display.is_none() {
                 browser.open_fragment();
