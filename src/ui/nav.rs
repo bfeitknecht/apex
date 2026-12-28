@@ -6,7 +6,7 @@ use super::theme::{
     hyperlink, put, put_selected, put_styled, ruler, DIM, INK, MUTED, PAPER, SHOW_URLS,
 };
 use crate::app::{App, Focus, Target};
-use crate::content;
+use crate::content::{self, Link};
 
 const SECTIONS: [&str; FIXED_SECTIONS] = ["about", "projects", "contact"];
 
@@ -268,8 +268,11 @@ pub(super) fn draw(f: &mut Buffer, app: &App) {
             || focused == Some(entry.item);
         put_selected(f, entry.start, LOGO_ROW, &entry.label, selected);
         put(f, entry.end + 1, LOGO_ROW, "|", DIM);
-        if let NavItem::Destination(slot) = entry.item {
-            let url = content::PROFILE.links[slot].url;
+        let link = match entry.item {
+            NavItem::Destination(slot) => Some(content::PROFILE.links[slot]),
+            NavItem::Section(_) => None,
+        };
+        if let Some(Link { url, .. }) = link.filter(Link::is_subdomain) {
             if SHOW_URLS && focused.or(hovered) == Some(entry.item) {
                 put(f, 8, HEADER_ROWS, url, MUTED);
             }

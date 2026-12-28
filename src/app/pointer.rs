@@ -1,7 +1,7 @@
 //! Pointer input. Hover and click share one hit test.
 
-use super::focus::destination_url;
 use super::{App, View};
+use crate::content;
 use crate::ui::{self, NavItem};
 
 /// The item under the pointer.
@@ -72,23 +72,27 @@ impl App {
                 self.select_section(0);
                 None
             }
-            // The rail stays in the page. The section holds the link.
-            Target::Nav(item) if self.page().rail => {
-                self.select_section(ui::section_of(item)?);
-                None
-            }
-            Target::Nav(NavItem::Section(index)) => {
-                self.select_section(index);
-                None
-            }
-            Target::Nav(NavItem::Destination(slot)) => {
+            Target::Nav(item) => {
                 self.focus = None;
-                destination_url(slot)
+                self.open_nav(item)
             }
             Target::Link(index) => {
                 self.focus = None;
                 self.activate_link(index)
             }
         }
+    }
+
+    /// Go to the section of `item`, or return the URL of another site. The rail
+    /// always goes to the section, which holds the link.
+    pub(super) fn open_nav(&mut self, item: NavItem) -> Option<&'static str> {
+        if let NavItem::Destination(slot) = item {
+            let link = content::PROFILE.links.get(slot)?;
+            if link.is_subdomain() && !self.page().rail {
+                return Some(link.url);
+            }
+        }
+        self.select_section(ui::section_of(item)?);
+        None
     }
 }

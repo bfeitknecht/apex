@@ -83,7 +83,11 @@ impl App {
                 self.press_logo();
                 None
             }
-            Focus::Destination(slot) => destination_url(slot),
+            Focus::Destination(slot) => {
+                let url = self.open_nav(ui::NavItem::Destination(slot));
+                self.focus = Some(Focus::Destination(slot));
+                url
+            }
             Focus::Link(index) => self.activate_link(index),
         }
     }
@@ -122,10 +126,6 @@ impl App {
             _ => Some(target.url()).filter(|url| !url.is_empty()),
         }
     }
-}
-
-pub(super) fn destination_url(slot: usize) -> Option<&'static str> {
-    content::PROFILE.links.get(slot).map(|link| link.url)
 }
 
 #[cfg(test)]

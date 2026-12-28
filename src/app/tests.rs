@@ -114,14 +114,18 @@ fn external_navigation_is_clickable_and_keyboard_focusable() {
     app.resize(100, 24);
     for (index, link) in content::PROFILE.links.iter().enumerate() {
         let x = ui::nav_entries(100, 0)[index + 3].start;
-        assert_eq!(app.click(x, 1), Some(link.url));
+        let url = link.is_subdomain().then_some(link.url);
+        app.select_section(0);
+        assert_eq!(app.click(x, 1), url);
+        assert_eq!(app.nav_index(), if url.is_some() { 0 } else { index + 3 });
         assert_eq!(app.focus, None, "a click leaves no lit link behind");
     }
     app.select_section(0);
     app.focus_link(false); // logo
     for link in content::PROFILE.links {
         app.focus_link(false);
-        assert_eq!(app.activate(), Some(link.url));
+        let url = link.is_subdomain().then_some(link.url);
+        assert_eq!(app.activate(), url);
     }
     app.focus_link(false);
     assert!(matches!(app.focus, Some(Focus::Link(_))));
@@ -300,19 +304,10 @@ fn terminal_links_are_osc8_hyperlinks() {
     // The top bar: the destinations after the three sections.
     let top = terminal_bytes(&app, width, height);
     for link in content::PROFILE.links {
-        let url = content::absolute(link.url);
-        assert!(
-            top.contains(&osc8(
-                &url,
-                &if link.is_subdomain() {
-                    format!("({})", link.nav)
-                } else {
-                    link.nav.to_string()
-                }
-            )),
-            "{url}"
-        );
+        let label = osc8(link.url, &format!("({})", link.nav));
+        assert_eq!(top.contains(&label), link.is_subdomain(), "{}", link.url);
     }
+    assert!(!top.contains("0xbf.ch/cv"), "work goes to its section");
 
     // The contact rows. The ` \` marker stays outside the link.
     app.select_section(2);
