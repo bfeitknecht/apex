@@ -304,7 +304,7 @@ fn terminal_links_are_osc8_hyperlinks() {
     // The top bar: the destinations after the three sections.
     let top = terminal_bytes(&app, width, height);
     for link in content::PROFILE.links {
-        let label = osc8(link.url, &format!("({})", link.nav));
+        let label = osc8(link.url, &format!("*{}", link.nav));
         assert_eq!(top.contains(&label), link.is_subdomain(), "{}", link.url);
     }
     assert!(!top.contains("0xbf.ch/cv"), "work goes to its section");

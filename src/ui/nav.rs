@@ -38,7 +38,7 @@ fn items() -> Vec<(NavItem, String)> {
         .enumerate()
         .map(|(slot, link)| {
             let label = match link.is_subdomain() {
-                true => format!("({})", link.nav),
+                true => format!("*{}", link.nav),
                 false => link.nav.to_string(),
             };
             (NavItem::Destination(slot), label)
@@ -245,7 +245,7 @@ pub fn rail_item_at(y: usize) -> Option<Option<NavItem>> {
 pub fn section_named(slug: &str) -> Option<usize> {
     let (item, _) = items()
         .into_iter()
-        .find(|(_, label)| label.trim_matches(['(', ')']) == slug)?;
+        .find(|(_, label)| label.trim_start_matches('*') == slug)?;
     section_of(item)
 }
 
@@ -301,17 +301,10 @@ mod tests {
     fn a_narrow_bar_keeps_the_current_entry_in_full() {
         assert_eq!(
             labels(120, 1),
-            [
-                "about",
-                "projects",
-                "contact",
-                "work",
-                "(blog)",
-                "(gallery)"
-            ]
+            ["about", "projects", "contact", "work", "*blog", "*gallery"]
         );
         assert_eq!(labels(40, 1), ["a", "projects", "c", "w", "b", "g"]);
-        assert_eq!(labels(40, 5), ["a", "p", "c", "w", "b", "(gallery)"]);
+        assert_eq!(labels(40, 5), ["a", "p", "c", "w", "b", "*gallery"]);
         assert_eq!(labels(30, 1), ["...", "projects", "..."]);
         assert_eq!(labels(30, 0), ["about", "..."]);
         assert_eq!(labels(20, 1), ["...", "p", "..."]);
@@ -336,8 +329,8 @@ mod tests {
         assert_eq!(lit(0), ["about"]);
         assert_eq!(lit(2), ["contact"]);
         assert_eq!(lit(3), ["work"]);
-        assert_eq!(lit(4), ["(blog)"]);
-        assert_eq!(lit(5), ["(gallery)"]);
+        assert_eq!(lit(4), ["*blog"]);
+        assert_eq!(lit(5), ["*gallery"]);
         assert!(lit(section_count()).is_empty(), "the colony lights nothing");
     }
 
@@ -347,7 +340,7 @@ mod tests {
         for (section, slug) in slugs.into_iter().enumerate() {
             assert_eq!(section_named(slug), Some(section));
         }
-        for unknown in ["", "cv", "keys", "(blog)"] {
+        for unknown in ["", "cv", "keys", "*blog"] {
             assert_eq!(section_named(unknown), None);
         }
     }
