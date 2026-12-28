@@ -7,6 +7,7 @@ use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::JsCast;
 use web_sys::{
     AddEventListenerOptions, Document, Element, EventTarget, HtmlCanvasElement, HtmlElement,
+    ScrollBehavior, ScrollToOptions,
 };
 
 use crate::app::App;
@@ -40,6 +41,9 @@ fn error(message: &str) {
 const MIN_ZOOM: f64 = 0.5;
 const MAX_ZOOM: f64 = 4.0;
 
+/// A page that did not move for this long is at rest.
+const REST_MS: f64 = 100.0;
+
 struct Browser {
     app: App,
     metrics: Metrics,
@@ -54,6 +58,9 @@ struct Browser {
     followed: Option<(usize, f64)>,
     /// When the visitor last scrolled the page.
     scrolled_ms: f64,
+    /// The page moved and did not go to a whole row yet.
+    unsettled: bool,
+    touching: bool,
 }
 
 type Shared = Rc<RefCell<Browser>>;
@@ -121,17 +128,20 @@ impl Browser {
             Some((last, y)) if last == row => {
                 let now = position();
                 if (now - y).abs() < 0.5 {
-                    return;
+                    return self.settle(now);
                 }
                 // Browsers round the position: accept a row that is a pixel short.
                 let target =
                     (((now + 1.0) / height).max(0.0) as usize).min(self.app.page().max_scroll());
+                let shown = |app: &App| (app.nav_index(), app.focus, app.hovered);
+                let before = shown(&self.app);
                 self.app.navigate(target as i32 - row as i32);
+                self.dirty |= before != shown(&self.app);
                 let rest = now - target as f64 * height;
                 self.fraction = if rest < 1.0 { 0.0 } else { rest / height };
                 self.followed = Some((target, now));
                 self.scrolled_ms = js_sys::Date::now();
-                input::clear_selection();
+                self.unsettled = true;
             }
             _ => {
                 if let Some(window) = web_sys::window() {
@@ -139,9 +149,32 @@ impl Browser {
                 }
                 self.fraction = 0.0;
                 self.followed = Some((row, position()));
+                self.dirty = true;
             }
         }
-        self.dirty = true;
+    }
+
+    /// Glide to the nearest row after the native scroll. CSS scroll snap would
+    /// take the momentum away.
+    fn settle(&mut self, position: f64) {
+        let resting = js_sys::Date::now() - self.scrolled_ms > REST_MS;
+        if !self.unsettled || self.touching || !resting {
+            return;
+        }
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        if window.visual_viewport().is_some_and(|v| v.scale() > 1.0) {
+            return;
+        }
+        self.unsettled = false;
+        let target = (position / self.metrics.height).round() * self.metrics.height;
+        if (target - position).abs() >= 1.0 {
+            let options = ScrollToOptions::new();
+            options.set_top(target);
+            options.set_behavior(ScrollBehavior::Smooth);
+            window.scroll_to_with_scroll_to_options(&options);
+        }
     }
 }
 
@@ -212,19 +245,22 @@ pub fn start() {
 }
 
 fn run(document: &Document) -> Result<(), String> {
-    let canvas: HtmlCanvasElement = document
-        .get_element_by_id("grid")
-        .and_then(|element| element.dyn_into().ok())
-        .ok_or("no #grid canvas")?;
+    let painter = |id: &str| {
+        document
+            .get_element_by_id(id)
+            .and_then(|element| element.dyn_into::<HtmlCanvasElement>().ok())
+            .and_then(Painter::new)
+            .ok_or_else(|| format!("no #{id} canvas"))
+    };
+    let (page, overlay) = (painter("grid")?, painter("overlay")?);
     let shell: HtmlElement = document
         .get_element_by_id("dynamic-shell")
         .and_then(|element| element.dyn_into().ok())
         .ok_or("no #dynamic-shell")?;
-    let screen = document.get_element_by_id("screen").ok_or("no #screen")?;
-    let snaps = document.get_element_by_id("snaps").ok_or("no #snaps")?;
-    let surface = canvas.clone();
-    let mut painter = Painter::new(canvas, painter::BASE_FONT).ok_or("no 2D context")?;
-    let metrics = painter.metrics();
+    let viewport = document
+        .get_element_by_id("viewport")
+        .ok_or("no #viewport")?;
+    let metrics = painter::measure(painter::BASE_FONT);
     log!("cell {metrics:?}, device pixel ratio {}", painter::ratio());
 
     let state: Shared = Rc::new(RefCell::new(Browser {
@@ -235,6 +271,8 @@ fn run(document: &Document) -> Result<(), String> {
         fraction: 0.0,
         followed: None,
         scrolled_ms: 0.0,
+        unsettled: false,
+        touching: false,
     }));
     input::install(document, &state);
 
@@ -253,6 +291,7 @@ fn run(document: &Document) -> Result<(), String> {
     let mut last_grid = (0, 0);
     let mut last_display = None;
     let mut last_length = None;
+    let mut last_page = None;
 
     // The loop holds itself and runs as long as the page.
     let frame: FrameLoop = Rc::new(OnceCell::new());
@@ -263,13 +302,12 @@ fn run(document: &Document) -> Result<(), String> {
         // A listener holds the state: draw on the next frame.
         if let Ok(mut browser) = state.try_borrow_mut() {
             let browser = &mut *browser;
-            let viewport = size(&surface);
+            let viewport = size(&viewport);
             // Zoom and another display change the ratio: measure the cell again,
             // or the cells fall between device pixels and blur.
             let font = browser.font();
-            if painter.metrics().ratio != painter::ratio() || painter.metrics().font != font {
-                painter.measure(font);
-                browser.metrics = painter.metrics();
+            if browser.metrics.ratio != painter::ratio() || browser.metrics.font != font {
+                browser.metrics = painter::measure(font);
                 browser.followed = None;
                 log!("cell {:?}", browser.metrics);
             }
@@ -283,19 +321,11 @@ fn run(document: &Document) -> Result<(), String> {
             let touch = touch.as_ref().is_some_and(web_sys::MediaQueryList::matches);
             browser.app.continuous = touch;
             if touch {
-                // The extra steps bring the footer above a toolbar that stays large.
-                let (row, visible) = (browser.metrics.height, size(&screen).1);
-                let hidden = ((viewport.1 - visible) / row).max(0.0).ceil() as usize;
-                let steps = browser.app.page().max_scroll() + hidden;
-                let length = steps as f64 * row + visible;
-                if last_length != Some((length, row)) {
-                    last_length = Some((length, row));
+                let length =
+                    browser.app.page().max_scroll() as f64 * browser.metrics.height + viewport.1;
+                if last_length != Some(length) {
+                    last_length = Some(length);
                     let _ = shell.style().set_property("height", &format!("{length}px"));
-                    // One snap point per row: a scroll always ends on a whole line.
-                    let points: String = (0..=steps)
-                        .map(|step| format!("<i style=\"top:{}px\"></i>", step as f64 * row))
-                        .collect();
-                    snaps.set_inner_html(&points);
                 }
                 browser.follow(&shell);
             }
@@ -303,11 +333,15 @@ fn run(document: &Document) -> Result<(), String> {
             let display = (viewport, browser.metrics, light);
             let changed = std::mem::take(&mut browser.dirty) || last_display != Some(display);
             last_display = Some(display);
+            // The browser scrolls the page. The overlay holds only the top bar.
+            let scrolls = touch && browser.smooth();
             let app = &mut browser.app;
             let colony = app.view == View::Lichen && !app.help;
             if changed {
                 lichen.set_visible(colony);
-                mirror.set_visible(!colony);
+                mirror.set_visible(!colony && scrolls == touch);
+                page.set_visible(scrolls == touch);
+                overlay.set_visible(touch && !colony);
             }
             if app.view == View::Lichen {
                 let cell = lichen.resize(&mut app.lichen, viewport);
@@ -319,20 +353,34 @@ fn run(document: &Document) -> Result<(), String> {
                 app.tick(elapsed);
             }
             if changed && !colony {
-                // A touch screen also shows the part of a row at the bottom edge.
-                let height = if browser.smooth() && touch {
-                    let visible = (viewport.1 + browser.offset()) / browser.metrics.height;
-                    rows.max(visible.ceil() as u16)
-                } else {
-                    rows
-                };
+                let height = if scrolls { ui::BODY_Y as u16 } else { rows };
                 buffer.resize(Rect::new(0, 0, columns, height));
                 ui::draw(&mut buffer, &browser.app);
-                painter.paint(&buffer, viewport, browser.offset(), light);
-                mirror.sync(&buffer, browser.offset(), browser.metrics);
+                if touch {
+                    let bar = f64::from(height) * browser.metrics.height;
+                    let height = if scrolls { bar } else { viewport.1 };
+                    overlay.paint(browser.metrics, &buffer, (viewport.0, height), light);
+                } else {
+                    page.paint(browser.metrics, &buffer, viewport, light);
+                    mirror.sync(&buffer, browser.metrics);
+                }
                 // The page behind the help does not scroll.
                 let action = if browser.smooth() { "auto" } else { "none" };
                 let _ = shell.style().set_property("touch-action", action);
+            }
+            if scrolls {
+                // Paint the whole page once. A scroll does not paint it again.
+                let app = &browser.app;
+                let content = (display, app.focus, app.hovered);
+                if last_page != Some(content) {
+                    last_page = Some(content);
+                    let height = ui::BODY_Y + app.page().rows.len();
+                    buffer.resize(Rect::new(0, 0, columns, height as u16));
+                    ui::draw_page(&mut buffer, app);
+                    let height = height as f64 * browser.metrics.height;
+                    page.paint(browser.metrics, &buffer, (viewport.0, height), light);
+                    mirror.sync(&buffer, browser.metrics);
+                }
             }
         }
         request_frame(&next);

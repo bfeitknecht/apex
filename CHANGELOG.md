@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `just serve` loads the page again after a change in the page or the app. `--static` serves only the page. `--dynamic` rebuilds only the app. `--port 8081` takes another port.
 
+### Fixed
+
+- A touch scroll keeps its momentum and runs at the full frame rate, also in Low Power Mode. The page glides to a whole line after it stops.
+- On a phone the text runs to the bottom edge of the screen.
+- A selection on a touch screen moves with the text.
+
 ## [0.1.40] - 2026-12-28
 
 ### Fixed

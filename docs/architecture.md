@@ -66,17 +66,18 @@ changes the visible state. The renderer skips idle frames.
 - `#lichen-pixels` displays the colony directly. The terminal half-block
   renderer does not run while this canvas is visible.
 
-On a touch screen the document scrolls, so Safari shrinks its toolbar and
-shows the page behind it. `#dynamic-shell` has the height of the whole page.
-`#screen` sticks to the top and holds the layers. `Browser::follow` keeps
-the page position and `App::scroll_offset` together: a scroll moves the app,
-and a command moves the page. `Browser::fraction` holds the rest of a row.
-`#snaps` has one scroll snap point per row, so a scroll ends on a whole line.
+On a touch screen the browser scrolls the document. `#grid` then holds the
+whole page, painted once, so a scroll needs no code to stay smooth. iOS runs
+page code at 30 fps in Low Power Mode. `#screen` sticks to the top. Its
+`#overlay` holds the top bar, or the help. `Browser::follow` keeps the page
+position and `App::scroll_offset` together: a scroll moves the app, and a
+command moves the page. `Browser::settle` glides to a whole row when the page
+is at rest. Do not use CSS scroll snap: iOS then loses the momentum.
 Elsewhere the document does not scroll and the app moves by whole rows.
 
-The grid takes its size from `#grid` (`100lvh`). Do not use `innerWidth`
-or `scrollY`: Safari changes them during a pinch. A scroll clears the
-selection. The browser handles pinch zoom and panning on touch screens.
+The grid takes its size from `#viewport` (`100lvh`). Do not use `innerWidth`
+or `scrollY`: Safari changes them during a pinch. A selection moves with the
+page. The browser handles pinch zoom and panning on touch screens.
 Desktop zoom changes the text size and reflows the grid. Cmd or Ctrl with
 `0` resets both text size and browser zoom. Reload starts at 16 px.
 
@@ -111,4 +112,4 @@ grid size, commands and links.
 - Change the desktop text size. Reset with Cmd+0 or Ctrl+0. Check the
   cursor and selection in both colour schemes.
 - On a phone, select and copy text, swipe, pinch and pan. Check that a
-  swipe clears the highlight and a pinch keeps the line breaks.
+  swipe moves the highlight with the text and a pinch keeps the line breaks.

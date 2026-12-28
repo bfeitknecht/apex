@@ -17,9 +17,8 @@ html.cell-cursor * {
 canvas {
   display: block;
 }
-/* On a touch screen the page scrolls and the screen sticks to the top.
-   Safari then shrinks its toolbar and shows the page behind it. mod.rs sets
-   the height of #dynamic-shell. */
+/* On a touch screen the browser scrolls the whole page, painted on #grid.
+   mod.rs sets the height of #dynamic-shell. */
 @media (any-pointer: coarse) {
   html,
   body {
@@ -28,26 +27,24 @@ canvas {
     overscroll-behavior: auto;
     scrollbar-width: none;
   }
-  html {
-    scroll-snap-type: y mandatory;
-  }
   #dynamic-shell {
-    position: relative;
     overflow: clip;
   }
 }
-#snaps i {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  scroll-snap-align: start;
+#dynamic-shell {
+  position: relative;
 }
+/* Stays in place over the page: the top bar, the help and the colony. */
 #screen {
   position: sticky;
   top: 0;
   height: 100vh;
   height: 100svh;
+  pointer-events: none;
+  z-index: 5;
 }
+#viewport,
+#overlay,
 #grid,
 #lichen-pixels,
 #selectable-text {
@@ -55,11 +52,14 @@ canvas {
   top: 0;
   left: 0;
 }
-#grid {
+/* Measures the screen without the mobile toolbars. */
+#viewport {
   width: 100%;
-  /* Reach behind the mobile toolbars. */
   height: 100vh;
   height: 100lvh;
+  visibility: hidden;
+}
+#grid {
   /* Paint over the native selection tint. Touch and mouse reach the text below. */
   pointer-events: none;
   z-index: 1;
@@ -67,8 +67,6 @@ canvas {
 #lichen-pixels {
   display: none;
   image-rendering: pixelated;
-  pointer-events: none;
-  z-index: 2;
 }
 #selectable-text {
   width: 100%;
@@ -98,10 +96,11 @@ canvas {
   background: transparent;
   -webkit-backdrop-filter: grayscale(1) brightness(4) invert(1);
   backdrop-filter: grayscale(1) brightness(4) invert(1);
-  z-index: 6;
+  z-index: 4;
 }
 #cell-cursor {
   display: none;
+  z-index: 6;
 }
 #selection-highlights {
   display: contents;

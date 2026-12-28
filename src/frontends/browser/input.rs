@@ -22,9 +22,6 @@ const WHEEL_MAX_ROWS: i32 = 8;
 /// Finger travel in pixels below which a touch is a tap.
 const TAP_SLOP: f64 = 10.0;
 
-/// A touch this soon after the page moved stops the scroll. It is no tap.
-const SCROLL_REST_MS: f64 = 100.0;
-
 /// The text size factor of one Cmd+ / Cmd- step, and the largest of one wheel event.
 const ZOOM_STEP: f64 = 1.1;
 
@@ -178,7 +175,7 @@ fn mouse(window: &web_sys::Window, document: &Document, state: &Shared) {
     });
 }
 
-pub(super) fn clear_selection() {
+fn clear_selection() {
     if let Some(Ok(Some(selection))) = web_sys::window().map(|window| window.get_selection()) {
         if !selection.is_collapsed() {
             let _ = selection.remove_all_ranges();
@@ -263,8 +260,9 @@ fn touch(window: &web_sys::Window, state: &Shared) {
     let start = Rc::new(Cell::new(None::<(f64, f64, f64)>));
     let viewport = window.visual_viewport();
 
-    let press = start.clone();
+    let (press, press_state) = (start.clone(), state.clone());
     listen(window, "touchstart", true, move |event: TouchEvent| {
+        press_state.borrow_mut().touching = true;
         let zoomed = viewport.as_ref().is_some_and(|v| v.scale() > 1.0);
         let single = event.touches().length() == 1 && !zoomed;
         press.set(event.touches().item(0).filter(|_| single).map(|point| {
@@ -273,8 +271,14 @@ fn touch(window: &web_sys::Window, state: &Shared) {
         }));
     });
 
+    let cancel_state = state.clone();
+    listen(window, "touchcancel", true, move |event: TouchEvent| {
+        cancel_state.borrow_mut().touching = event.touches().length() > 0;
+    });
+
     let state = state.clone();
     listen(window, "touchend", false, move |event: TouchEvent| {
+        state.borrow_mut().touching = event.touches().length() > 0;
         let (Some((x, y, ms)), Some(point)) = (start.take(), event.changed_touches().item(0))
         else {
             return;
@@ -282,7 +286,7 @@ fn touch(window: &web_sys::Window, state: &Shared) {
         let (dx, dy) = (point.client_x() as f64 - x, point.client_y() as f64 - y);
         let scrolled = state
             .try_borrow()
-            .is_ok_and(|browser| browser.scrolled_ms > ms - SCROLL_REST_MS);
+            .is_ok_and(|browser| browser.scrolled_ms > ms - super::REST_MS);
         if dx.abs() < TAP_SLOP && dy.abs() < TAP_SLOP && !scrolled {
             // No synthetic click follows: it would click a second time.
             event.prevent_default();

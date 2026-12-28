@@ -50,42 +50,36 @@ pub fn ratio() -> f64 {
 pub struct Painter {
     canvas: HtmlCanvasElement,
     context: CanvasRenderingContext2d,
-    metrics: Metrics,
 }
 
 impl Painter {
-    pub fn new(canvas: HtmlCanvasElement, font: f64) -> Option<Self> {
+    pub fn new(canvas: HtmlCanvasElement) -> Option<Self> {
         let context: CanvasRenderingContext2d = canvas.get_context("2d").ok()??.dyn_into().ok()?;
-        let metrics = measure(font);
-        Some(Self {
-            canvas,
-            context,
-            metrics,
-        })
+        Some(Self { canvas, context })
     }
 
-    pub fn metrics(&self) -> Metrics {
-        self.metrics
+    pub fn set_visible(&self, visible: bool) {
+        let visibility = if visible { "visible" } else { "hidden" };
+        let _ = self.canvas.style().set_property("visibility", visibility);
     }
 
-    pub fn measure(&mut self, font: f64) {
-        self.metrics = measure(font);
-    }
-
-    pub fn paint(&self, buffer: &Buffer, viewport: (f64, f64), offset: f64, light: bool) {
-        let ratio = self.metrics.ratio;
+    /// Paint `buffer` on a canvas of `size` CSS pixels.
+    pub fn paint(&self, metrics: Metrics, buffer: &Buffer, size: (f64, f64), light: bool) {
+        let ratio = metrics.ratio;
         let (width, height) = (
-            (viewport.0 * ratio).round() as u32,
-            (viewport.1 * ratio).round() as u32,
+            (size.0 * ratio).round() as u32,
+            (size.1 * ratio).round() as u32,
         );
         if self.canvas.width() != width || self.canvas.height() != height {
             // A new size clears the canvas and its state.
             self.canvas.set_width(width);
             self.canvas.set_height(height);
         }
+        let style = self.canvas.style();
+        let _ = style.set_property("width", &format!("{}px", size.0));
+        let _ = style.set_property("height", &format!("{}px", size.1));
 
         let context = &self.context;
-        let cell = self.metrics.height;
         let _ = context.set_transform(ratio, 0.0, 0.0, ratio, 0.0, 0.0);
         context.set_text_baseline("alphabetic");
         let mut pen = Pen {
@@ -93,28 +87,21 @@ impl Painter {
             ..Pen::default()
         };
         pen.fill(context, BLACK);
-        context.fill_rect(0.0, 0.0, viewport.0, viewport.1);
-        let split = crate::ui::BODY_Y as u16;
-        for row in split..buffer.area.height {
-            self.row(&mut pen, buffer, row, row as f64 * cell - offset);
-        }
-        // The header covers the body rows that move under it.
-        let top = f64::from(split.min(buffer.area.height)) * cell;
-        pen.fill(context, BLACK);
-        context.fill_rect(0.0, 0.0, viewport.0, top);
-        for row in 0..split.min(buffer.area.height) {
-            self.row(&mut pen, buffer, row, row as f64 * cell);
+        context.fill_rect(0.0, 0.0, size.0, size.1);
+        for row in 0..buffer.area.height {
+            self.row(&mut pen, metrics, buffer, row);
         }
     }
 
-    fn row(&self, pen: &mut Pen, buffer: &Buffer, row: u16, top: f64) {
+    fn row(&self, pen: &mut Pen, metrics: Metrics, buffer: &Buffer, row: u16) {
         let Metrics {
             width,
             height,
             ascent,
             ratio,
             font,
-        } = self.metrics;
+        } = metrics;
+        let top = f64::from(row) * height;
         let context = &self.context;
         for column in 0..buffer.area.width {
             let cell = &buffer[(buffer.area.x + column, buffer.area.y + row)];
@@ -215,7 +202,7 @@ fn rgb(color: Color, reset: u32) -> u32 {
 }
 
 /// Measure a solid block. Font metrics include a gap between rows.
-fn measure(font: f64) -> Metrics {
+pub fn measure(font: f64) -> Metrics {
     let ratio = ratio();
     let scale = font / BASE_FONT;
     let fallback = Metrics {

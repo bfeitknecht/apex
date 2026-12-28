@@ -18,10 +18,13 @@ pub use page::{
 const GUTTER_X: usize = 5;
 
 pub(super) fn draw(f: &mut Buffer, app: &App) {
+    nav::draw(f, app);
+    draw_body(f, app, app.scroll_offset.min(app.page().max_scroll()));
+}
+
+pub(super) fn draw_body(f: &mut Buffer, app: &App, scroll: usize) {
     let (width, height) = (f.area.width as usize, f.area.height as usize);
     let page = app.page();
-    let scroll = app.scroll_offset.min(page.max_scroll());
-    nav::draw(f, app);
     draw_gutter(f, page, scroll, height);
     let extra = height.saturating_sub(BODY_Y + page.viewport);
     for row in page.visible_rows(scroll, extra, app.continuous) {

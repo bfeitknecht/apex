@@ -44,12 +44,13 @@
       cursor.style.display = "none";
       return;
     }
+    const origin = layer.getBoundingClientRect().top;
     Object.assign(cursor.style, {
       display: "block",
       width: width + "px",
       height: height + "px",
       left: Math.floor(point.x / width) * width + "px",
-      top: Math.floor(point.y / height) * height + "px",
+      top: Math.floor((point.y - origin) / height) * height + "px",
     });
   }
 
@@ -103,7 +104,6 @@
     if (!width || !height) {
       return;
     }
-    // A touch screen can stop between two rows.
     const origin = layer.getBoundingClientRect().top;
     const rows = new Map();
     for (const rect of selected.getRangeAt(0).getClientRects()) {
@@ -127,7 +127,7 @@
       rect.className = "selection-rect";
       Object.assign(rect.style, {
         left: a * width + "px",
-        top: layer.offsetTop + row * height + "px",
+        top: row * height + "px",
         width: (b - a) * width + "px",
         height: height + "px",
       });

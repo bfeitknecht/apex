@@ -32,13 +32,12 @@ impl TextMirror {
         }
     }
 
-    /// Copy `buffer` and align its body rows, which move up by `offset` pixels.
-    pub fn sync(&mut self, buffer: &Buffer, offset: f64, metrics: Metrics) {
+    /// Copy `buffer` and align it with the cells.
+    pub fn sync(&mut self, buffer: &Buffer, metrics: Metrics) {
         let Some(layer) = &self.layer else {
             return;
         };
         let area = buffer.area;
-        let _ = layer.style().set_property("top", &format!("{}px", -offset));
         let mut text = String::with_capacity((area.width as usize + 1) * area.height as usize);
         for y in 0..area.height {
             if y > 0 {

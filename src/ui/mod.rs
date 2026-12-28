@@ -19,6 +19,13 @@ pub use portfolio::{
 };
 pub use theme::PAPER;
 
+/// Draw the whole portfolio page below an empty top bar, for a frontend that
+/// scrolls it as one image.
+pub fn draw_page(frame: &mut Buffer, app: &App) {
+    frame.reset();
+    portfolio::draw_body(frame, app, 0);
+}
+
 pub fn draw(frame: &mut Buffer, app: &App) {
     frame.reset();
     if app.help {
