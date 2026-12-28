@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- On a touch screen the browser scrolls the page: normal momentum, the full frame rate, and a toolbar that shrinks. The page comes to rest on a whole line.
+- On a touch screen the browser scrolls the page: normal momentum, the full frame rate, and a toolbar that shrinks. At rest, the page goes on to the next whole line.
 - The navigation says `work` for the CV and goes to its section, which holds the link. The section, the link in the text and `/cv` keep their names.
 - An asterisk marks the links to other sites in the top bar: `*blog` and `*gallery`, not `(blog)` and `(gallery)`.
 - The site loads Commit Mono as WOFF2: 48 KB, was 275 KB.

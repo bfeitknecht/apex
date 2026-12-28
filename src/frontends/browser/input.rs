@@ -42,6 +42,19 @@ pub(super) fn install(document: &Document, state: &Shared) {
         gesture(&window, state, &pinch);
     }
     touch(&window, state);
+    // The browser can send these while the frame loop holds the state.
+    let scroll_state = state.clone();
+    listen(document, "scroll", true, move |_: Event| {
+        if let Ok(mut browser) = scroll_state.try_borrow_mut() {
+            browser.settle_at = None;
+        }
+    });
+    let end_state = state.clone();
+    listen(document, "scrollend", true, move |_: Event| {
+        if let Ok(mut browser) = end_state.try_borrow_mut() {
+            browser.scroll_ended();
+        }
+    });
     let state = state.clone();
     listen(&window, "hashchange", true, move |_: Event| {
         state.borrow_mut().open_fragment();
@@ -266,7 +279,7 @@ fn touch(window: &web_sys::Window, state: &Shared) {
 
     let (press, press_state) = (start.clone(), state.clone());
     listen(window, "touchstart", true, move |event: TouchEvent| {
-        press_state.borrow_mut().touching = true;
+        press_state.borrow_mut().touch_started();
         let zoomed = viewport.as_ref().is_some_and(super::zoomed);
         let single = event.touches().length() == 1 && !zoomed;
         press.set(event.touches().item(0).filter(|_| single).map(|point| {
@@ -288,6 +301,10 @@ fn touch(window: &web_sys::Window, state: &Shared) {
             return;
         };
         let (dx, dy) = (point.client_x() as f64 - x, point.client_y() as f64 - y);
+        if dx.hypot(dy) < TAP_SLOP {
+            // The touch can have stopped a scroll between two rows.
+            state.borrow_mut().scroll_ended();
+        }
         // A touch that stops a scroll is no tap, except on the rail.
         let scrolled = state.try_borrow().is_ok_and(|browser| {
             let rail = browser.cell_at(x, y).0 < crate::ui::RAIL_WIDTH;

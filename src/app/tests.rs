@@ -116,7 +116,7 @@ fn the_rail_navigates_next_to_the_page() {
     assert_eq!(full, 40 + 1 - ui::HEADER_ROWS);
     assert_eq!(
         page.rail_height(page.max_scroll()),
-        40 - 3 - ui::HEADER_ROWS
+        40 - 2 - ui::HEADER_ROWS
     );
     assert!(app.hover(x, y));
     // The page scrolls through the row below the divider.

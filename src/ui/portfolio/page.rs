@@ -163,11 +163,14 @@ pub fn portfolio_page(width: usize, height: usize, rail: bool) -> PortfolioPage 
     }
     // Every section can scroll to the top, even on a tall screen.
     let last = offsets.last().copied().unwrap_or_default();
-    let body = (last + viewport).saturating_sub(footer::ROWS);
+    // The browser keeps its own space below the page.
+    let footer_rows = if rail { footer::ROWS - 1 } else { footer::ROWS };
+    let body = (last + viewport).saturating_sub(footer_rows);
     while page.rows.len() < body {
         page.blank();
     }
     let (footer_start, footer_marks) = page.footer();
+    page.rows.truncate(footer_start + footer_rows);
     PortfolioPage {
         rows: page.rows,
         offsets,

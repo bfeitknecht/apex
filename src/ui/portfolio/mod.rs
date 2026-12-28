@@ -39,10 +39,10 @@ pub(super) fn draw_body(f: &mut Buffer, app: &App, scroll: usize) {
     }
 }
 
-/// The gutter runs to the bottom, except over the empty last row of the page.
+/// The gutter runs to the bottom, except below the footer line.
 fn draw_gutter(f: &mut Buffer, page: &PortfolioPage, scroll: usize, height: usize) {
     for y in BODY_Y - 1..height {
-        let past_footer = y >= BODY_Y && scroll + y - BODY_Y >= page.rows.len() - 1;
+        let past_footer = y >= BODY_Y && scroll + y - BODY_Y >= page.footer_start + 2;
         if !past_footer {
             put(f, GUTTER_X, y, "|", DIM);
         }

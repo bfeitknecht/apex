@@ -44,11 +44,15 @@ const MAX_ZOOM: f64 = 4.0;
 /// A page that did not move for this long is at rest.
 const REST_MS: f64 = 100.0;
 
-/// The time between two tries to go to a whole row.
-const RETRY_MS: f64 = 400.0;
+/// The page goes to a whole row this long after a scroll ended. A finger that
+/// comes back sooner goes on without a snap.
+const SETTLE_MS: f64 = 150.0;
 
-/// Safari can ignore a scroll from code while the page still slows down.
-const SETTLE_TRIES: u8 = 4;
+/// The same for a browser without the `scrollend` event.
+const SETTLE_FALLBACK_MS: f64 = 1000.0;
+
+/// The most glides after one touch, so that they always come to an end.
+const SETTLE_TRIES: u8 = 3;
 
 struct Browser {
     app: App,
@@ -56,16 +60,19 @@ struct Browser {
     dirty: bool,
     /// Desktop text size as a factor of [`painter::BASE_FONT`].
     zoom: f64,
-    /// Rows the page has moved past `app.scroll_offset`. Only the native scroll
-    /// of a touch screen makes it more than zero.
+    /// Rows from `app.scroll_offset` to the page position. Only the native scroll
+    /// of a touch screen makes it other than zero.
     fraction: f64,
     /// The row that the app and the page agreed on, and the page position.
     /// `None` moves the page to the row of the app.
     followed: Option<(usize, f64)>,
     /// When the visitor last scrolled the page.
     scrolled_ms: f64,
-    /// When [`Browser::settle`] may act.
-    settle_ms: f64,
+    /// The direction of the last scroll.
+    forward: bool,
+    /// When [`Browser::settle`] may act. `None` while the page can still move.
+    settle_at: Option<f64>,
+    has_scrollend: bool,
     /// How often [`Browser::settle`] still tries to go to a whole row.
     settle_tries: u8,
     touching: bool,
@@ -156,9 +163,10 @@ impl Browser {
                 if (now - y).abs() < 0.01 {
                     return self.settle(now);
                 }
-                // Browsers round the position: accept a row that is a pixel short.
-                let target =
-                    (((now + 1.0) / height).max(0.0) as usize).min(self.app.page().max_scroll());
+                // A row counts as gone when it starts to go under the header, so that
+                // the header changes in time. Browsers round the position by a pixel.
+                let target = ((now - 1.0) / height).ceil().max(0.0) as usize;
+                let target = target.min(self.app.page().max_scroll());
                 let shown = |browser: &Self| {
                     let app = &browser.app;
                     let heading = app.page().heading_at(app.scroll_offset).to_string();
@@ -168,12 +176,17 @@ impl Browser {
                 let before = shown(self);
                 self.app.navigate(target as i32 - row as i32);
                 let rest = now - target as f64 * height;
-                self.fraction = if rest < 1.0 { 0.0 } else { rest / height };
+                self.fraction = if now < 0.0 || rest.abs() <= 1.0 {
+                    0.0
+                } else {
+                    rest / height
+                };
                 self.dirty |= before != shown(self);
                 self.followed = Some((target, now));
                 self.scrolled_ms = js_sys::Date::now();
-                self.settle_ms = self.scrolled_ms + REST_MS;
-                self.settle_tries = SETTLE_TRIES;
+                if (now - y).abs() >= 1.0 {
+                    self.forward = now > y;
+                }
             }
             _ => {
                 if let Some(window) = web_sys::window() {
@@ -181,18 +194,34 @@ impl Browser {
                 }
                 self.fraction = 0.0;
                 self.followed = Some((row, position()));
-                self.settle_ms = js_sys::Date::now() + REST_MS;
+                self.scroll_ended();
                 self.settle_tries = SETTLE_TRIES;
                 self.dirty = true;
             }
         }
     }
 
-    /// Glide to the nearest row after the native scroll. CSS scroll snap would
+    fn touch_started(&mut self) {
+        self.touching = true;
+        self.settle_at = None;
+        self.settle_tries = SETTLE_TRIES;
+    }
+
+    /// The browser reports that a scroll ended, after its momentum. A position
+    /// that does not change says nothing: iOS reports it late during a swipe.
+    fn scroll_ended(&mut self) {
+        self.settle_at = Some(js_sys::Date::now() + SETTLE_MS);
+    }
+
+    /// Glide to a whole row after the native scroll. CSS scroll snap would
     /// take the momentum away.
     fn settle(&mut self, position: f64) {
         let now = js_sys::Date::now();
-        if self.settle_tries == 0 || self.touching || now < self.settle_ms {
+        if !self.has_scrollend && now > self.scrolled_ms + SETTLE_FALLBACK_MS {
+            self.settle_at.get_or_insert(now);
+        }
+        let due = self.settle_at.is_some_and(|at| at <= now);
+        if self.settle_tries == 0 || self.touching || !due {
             return;
         }
         let Some(window) = web_sys::window() else {
@@ -201,20 +230,25 @@ impl Browser {
         if window.visual_viewport().is_some_and(|v| zoomed(&v)) {
             return;
         }
-        let target = (position / self.metrics.height).round() * self.metrics.height;
+        // Go on in the direction of the swipe. Only a small rest goes back.
+        let rows = position.max(0.0) / self.metrics.height;
+        let row = match rows.fract() {
+            rest if rest < 0.15 => rows.floor(),
+            rest if rest > 0.85 || self.forward => rows.ceil(),
+            _ => rows.floor(),
+        };
+        let target = row * self.metrics.height;
         if (target - position).abs() < 0.1 {
             self.settle_tries = 0;
             return;
         }
         let options = ScrollToOptions::new();
         options.set_top(target);
-        if self.settle_tries == SETTLE_TRIES {
-            options.set_behavior(ScrollBehavior::Smooth);
-        }
+        options.set_behavior(ScrollBehavior::Smooth);
         window.scroll_to_with_scroll_to_options(&options);
         self.settle_tries -= 1;
-        // Give the glide time to start, or a second one makes the page jump.
-        self.settle_ms = now + RETRY_MS;
+        // Another try needs another `scrollend`: a timer would use an old position.
+        self.settle_at = None;
     }
 }
 
@@ -320,7 +354,9 @@ fn run(document: &Document) -> Result<(), String> {
         fraction: 0.0,
         followed: None,
         scrolled_ms: 0.0,
-        settle_ms: 0.0,
+        forward: true,
+        settle_at: None,
+        has_scrollend: js_sys::Reflect::has(document, &"onscrollend".into()).unwrap_or(false),
         settle_tries: 0,
         touching: false,
     }));

@@ -79,8 +79,9 @@ background: Safari paints the area behind the clock with it. Safari looks for an
 element that sticks to the top over 90% of the width, in
 `LocalFrameView::fixedContainerEdges` of WebKit. `Browser::follow` keeps the page
 position and `App::scroll_offset` together: a scroll moves the app, and a
-command moves the page. `Browser::settle` glides to a whole row when the page
-is at rest. Do not use CSS scroll snap: iOS then loses the momentum.
+command moves the page. `Browser::settle` goes on to a whole row after
+`scrollend`. Do not detect the end from the position: iOS reports it late during
+a swipe, and a scroll from code then pulls the page back. Do not use CSS scroll snap: iOS then loses the momentum.
 Elsewhere the document does not scroll and the app moves by whole rows.
 
 The grid takes its size from `#viewport` (`100lvh`). Do not use `innerWidth`
