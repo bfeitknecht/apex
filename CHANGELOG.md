@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.46] - 2026-12-28
+
 ### Fixed
 
 - A tap on a letter goes to the exact line of the section on an iPhone. The page no longer wiggles when it comes to rest.
