@@ -77,7 +77,7 @@
   html.p(link("/", "dynamic version"))
   html.p(html.a(href: "https://guestbook.0xbf.ch", html.img(
     src: "/assets/guestbook.svg",
-    alt: "psst",
+    alt: "guestbook",
     width: 88,
     height: 31,
   )))
