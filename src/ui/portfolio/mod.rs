@@ -19,8 +19,16 @@ pub use page::{
 const GUTTER_X: usize = nav::RAIL_WIDTH;
 
 pub(super) fn draw(f: &mut Buffer, app: &App) {
-    nav::draw(f, app);
-    draw_body(f, app, app.scroll_offset.min(app.page().max_scroll()));
+    let page = app.page();
+    let scroll = app.scroll_offset.min(page.max_scroll());
+    draw_body(f, app, scroll);
+    if page.rail {
+        let end = nav::HEADER_ROWS + page.rail_height(scroll);
+        nav::draw_header(f, app);
+        nav::draw_rail(f, app, nav::HEADER_ROWS..end.min(f.area.height as usize));
+    } else {
+        nav::draw(f, app);
+    }
 }
 
 pub(super) fn draw_body(f: &mut Buffer, app: &App, scroll: usize) {

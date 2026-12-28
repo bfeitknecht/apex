@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use ratatui::buffer::Buffer;
 use ratatui::style::{Modifier, Style};
 
@@ -9,22 +11,6 @@ use crate::app::{App, Focus, Target};
 use crate::content::{self, Link};
 
 const SECTIONS: [&str; FIXED_SECTIONS] = ["about", "projects", "contact"];
-
-/// Stands for the entries it hides.
-const ELLIPSIS: &str = "...";
-
-/// How much of the bar a narrow viewport keeps, widest first.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Tier {
-    /// Every label in full.
-    Full,
-    /// The current entry in full, the others as their first letter.
-    Initials,
-    /// The current entry in full, its neighbours as `...`.
-    Collapsed,
-    /// The current entry as its first letter, its neighbours as `...`.
-    Narrowest,
-}
 
 /// Every item of the bar and its full label, in order.
 fn items() -> Vec<(NavItem, String)> {
@@ -54,46 +40,9 @@ fn initial(label: &str) -> String {
         .collect()
 }
 
-/// The labels of one tier. `current` is the position of the lit item.
-fn tier_labels(items: &[(NavItem, String)], tier: Tier, current: usize) -> Vec<(NavItem, String)> {
-    let short = |(item, label): &(NavItem, String)| (*item, initial(label));
-    match tier {
-        Tier::Full => items.to_vec(),
-        Tier::Initials => items
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| {
-                if index == current {
-                    entry.clone()
-                } else {
-                    short(entry)
-                }
-            })
-            .collect(),
-        Tier::Collapsed | Tier::Narrowest => {
-            let (item, label) = &items[current];
-            let label = if tier == Tier::Collapsed {
-                label.clone()
-            } else {
-                initial(label)
-            };
-            let mut labels = Vec::new();
-            // `...` goes to the nearest item it hides.
-            if current > 0 {
-                labels.push((items[current - 1].0, ELLIPSIS.to_string()));
-            }
-            labels.push((*item, label));
-            if let Some((next, _)) = items.get(current + 1) {
-                labels.push((*next, ELLIPSIS.to_string()));
-            }
-            labels
-        }
-    }
-}
-
 /// The row and the columns of the logo, and the rows above the page.
 pub const LOGO_ROW: usize = 1;
-pub const LOGO_COLUMNS: std::ops::Range<usize> = 2..4;
+pub const LOGO_COLUMNS: Range<usize> = 2..4;
 pub const HEADER_ROWS: usize = 3;
 
 /// The first label starts here, and ` | ` follows every label.
@@ -117,25 +66,10 @@ pub struct NavEntry {
     pub end: usize,
 }
 
-/// The entries of the first tier that fits `width`, while `section` is in view.
-pub fn nav_entries(width: usize, section: usize) -> Vec<NavEntry> {
-    let items = items();
-    let current = items
-        .iter()
-        .position(|(item, _)| lights_up(*item, section))
-        .unwrap_or(0);
-    for tier in [Tier::Full, Tier::Initials, Tier::Collapsed] {
-        let entries = lay_out(tier_labels(&items, tier, current));
-        if entries.last().is_some_and(|last| last.end + 1 < width) {
-            return entries;
-        }
-    }
-    lay_out(tier_labels(&items, Tier::Narrowest, current))
-}
-
-fn lay_out(labels: Vec<(NavItem, String)>) -> Vec<NavEntry> {
+/// The entries of the top bar.
+pub fn nav_entries() -> Vec<NavEntry> {
     let mut start = FIRST_COLUMN;
-    labels
+    items()
         .into_iter()
         .map(|(item, label)| {
             let end = start + label.chars().count();
@@ -151,9 +85,16 @@ fn lay_out(labels: Vec<(NavItem, String)>) -> Vec<NavEntry> {
         .collect()
 }
 
+/// Whether the top bar fits `width`. The rail replaces it otherwise.
+pub fn bar_fits(width: usize) -> bool {
+    nav_entries()
+        .last()
+        .is_some_and(|last| last.end + 1 < width)
+}
+
 /// The entry at column `x`.
-pub fn nav_item_at(width: usize, section: usize, x: usize) -> Option<NavItem> {
-    nav_entries(width, section)
+pub fn nav_item_at(x: usize) -> Option<NavItem> {
+    nav_entries()
         .into_iter()
         .find(|entry| (entry.start..entry.end).contains(&x))
         .map(|entry| entry.item)
@@ -212,10 +153,8 @@ pub const RAIL_WIDTH: usize = 5;
 const RAIL_ROW: usize = HEADER_ROWS;
 const RAIL_STEP: usize = 2;
 
-/// The logo, the current heading and the divider, above a page that the browser
-/// scrolls.
+/// The logo, the current heading and the divider, above the rail and the page.
 pub fn draw_header(f: &mut Buffer, app: &App) {
-    f.reset();
     draw_logo(f, app);
     put(f, RAIL_WIDTH, LOGO_ROW, "|", DIM);
     put_heading(
@@ -228,20 +167,23 @@ pub fn draw_header(f: &mut Buffer, app: &App) {
     put(f, 1, LOGO_ROW + 1, &ruler(width, [RAIL_WIDTH - 1]), DIM);
 }
 
-/// The navigation below the header: one letter per item with a divider below it,
-/// and the gutter line.
-/// Only the text of the page scrolls.
-pub fn draw_rail(f: &mut Buffer, app: &App) {
-    f.reset();
-    for y in 0..f.area.height as usize {
+/// The navigation in `rows`, below the header: one letter per item with a divider
+/// below it, and the gutter line. Only the text of the page scrolls.
+pub fn draw_rail(f: &mut Buffer, app: &App, rows: Range<usize>) {
+    for y in rows.clone() {
         put(f, RAIL_WIDTH, y, "|", DIM);
     }
     let (focused, hovered) = active_items(app);
     for (index, (item, label)) in items().iter().enumerate() {
         let current = lights_up(*item, app.nav_index());
         let selected = current || hovered == Some(*item) || focused == Some(*item);
-        let y = index * RAIL_STEP;
-        put(f, 1, y + 1, &ruler(RAIL_WIDTH, [RAIL_WIDTH - 1]), DIM);
+        let y = rows.start + index * RAIL_STEP;
+        if y + 1 < rows.end {
+            put(f, 1, y + 1, &ruler(RAIL_WIDTH, [RAIL_WIDTH - 1]), DIM);
+        }
+        if y >= rows.end {
+            break;
+        }
         if current {
             put_selected(f, LOGO_COLUMNS.start, y, "*", true);
         }
@@ -287,7 +229,7 @@ pub(super) fn draw(f: &mut Buffer, app: &App) {
     put(f, FIRST_COLUMN - 2, LOGO_ROW, "|", DIM);
     let (focused, hovered) = active_items(app);
     let section = app.nav_index();
-    let entries = nav_entries(width, section);
+    let entries = nav_entries();
     for entry in &entries {
         let selected = lights_up(entry.item, section)
             || hovered == Some(entry.item)
@@ -316,37 +258,18 @@ mod tests {
     use super::*;
     use crate::ui::section_count;
 
-    fn labels(width: usize, section: usize) -> Vec<String> {
-        nav_entries(width, section)
-            .into_iter()
-            .map(|entry| entry.label)
-            .collect()
-    }
-
     #[test]
-    fn a_narrow_bar_keeps_the_current_entry_in_full() {
-        assert_eq!(
-            labels(120, 1),
-            ["about", "projects", "contact", "work", "*blog", "*gallery"]
-        );
-        assert_eq!(labels(40, 1), ["a", "projects", "c", "w", "b", "g"]);
-        assert_eq!(labels(40, 5), ["a", "p", "c", "w", "b", "*gallery"]);
-        assert_eq!(labels(30, 1), ["...", "projects", "..."]);
-        assert_eq!(labels(30, 0), ["about", "..."]);
-        assert_eq!(labels(20, 1), ["...", "p", "..."]);
-    }
-
-    #[test]
-    fn an_ellipsis_goes_to_its_nearest_neighbour() {
-        let entries = nav_entries(30, 1);
-        assert_eq!(entries[0].item, NavItem::Section(0));
-        assert_eq!(entries[2].item, NavItem::Section(2));
+    fn the_bar_needs_room_for_every_label() {
+        let end = nav_entries().last().unwrap().end;
+        assert!(bar_fits(80));
+        assert!(bar_fits(end + 2));
+        assert!(!bar_fits(end + 1));
     }
 
     #[test]
     fn sections_light_up_their_entries() {
         let lit = |section: usize| -> Vec<String> {
-            nav_entries(120, section)
+            nav_entries()
                 .into_iter()
                 .filter(|entry| lights_up(entry.item, section))
                 .map(|entry| entry.label)
@@ -374,15 +297,10 @@ mod tests {
 
     #[test]
     fn entries_hit_their_own_columns() {
-        for section in 0..section_count() {
-            for width in 0..140 {
-                for entry in nav_entries(width, section) {
-                    let at = |x| nav_item_at(width, section, x);
-                    assert_eq!(at(entry.start), Some(entry.item));
-                    assert_eq!(at(entry.end - 1), Some(entry.item));
-                    assert_eq!(at(entry.end), None);
-                }
-            }
+        for entry in nav_entries() {
+            assert_eq!(nav_item_at(entry.start), Some(entry.item));
+            assert_eq!(nav_item_at(entry.end - 1), Some(entry.item));
+            assert_eq!(nav_item_at(entry.end), None);
         }
     }
 }

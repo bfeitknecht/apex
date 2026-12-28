@@ -25,6 +25,8 @@ pub struct App {
     pub view: View,
     width: usize,
     height: usize,
+    /// A touch screen shows the rail at every width.
+    touch: bool,
     page: ui::PortfolioPage,
     pub help: bool,
 
@@ -66,6 +68,7 @@ impl App {
             view: View::Portfolio(0),
             width,
             height,
+            touch: false,
             page: ui::portfolio_page(width, height, false),
             help: false,
             scroll_offset: 0,
@@ -85,17 +88,18 @@ impl App {
         }
         self.width = width;
         self.height = height;
-        self.lay_out(self.page.rail);
+        self.lay_out();
     }
 
-    /// Show the navigation as a rail next to a page that the browser scrolls.
-    pub fn set_rail(&mut self, rail: bool) {
-        if rail != self.page.rail {
-            self.lay_out(rail);
+    pub fn set_touch(&mut self, touch: bool) {
+        if touch != self.touch {
+            self.touch = touch;
+            self.lay_out();
         }
     }
 
-    fn lay_out(&mut self, rail: bool) {
+    fn lay_out(&mut self) {
+        let rail = self.touch || !ui::bar_fits(self.width);
         // Wrapping can change the number of rows that belong to one link.
         let page = ui::portfolio_page(self.width, self.height, rail);
         if let Some(Focus::Link(index)) = self.focus {

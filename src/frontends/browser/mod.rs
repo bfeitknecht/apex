@@ -412,7 +412,7 @@ fn run(document: &Document) -> Result<(), String> {
                 browser.followed = None;
                 browser.app.resize(columns, rows);
             }
-            browser.app.set_rail(touch);
+            browser.app.set_touch(touch);
             if last_display.is_none() {
                 browser.open_fragment();
             }
@@ -454,6 +454,7 @@ fn run(document: &Document) -> Result<(), String> {
                 if scrolls {
                     let header = ui::HEADER_ROWS as f64 * metrics.height;
                     buffer.resize(Rect::new(0, 0, columns, ui::HEADER_ROWS as u16));
+                    buffer.reset();
                     ui::draw_header(&mut buffer, &browser.app);
                     overlay.paint(metrics, &buffer, (viewport.0, header), light);
                     let _ = screen
@@ -462,7 +463,8 @@ fn run(document: &Document) -> Result<(), String> {
 
                     let (width, height) = (ui::RAIL_WIDTH + 1, browser.rail_height());
                     buffer.resize(Rect::new(0, 0, width as u16, height as u16));
-                    ui::draw_rail(&mut buffer, &browser.app);
+                    buffer.reset();
+                    ui::draw_rail(&mut buffer, &browser.app, 0..height);
                     let size = (width as f64 * metrics.width, height as f64 * metrics.height);
                     rail.paint(metrics, &buffer, size, light);
                 } else {

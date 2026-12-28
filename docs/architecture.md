@@ -49,6 +49,10 @@ Scrolling, keyboard focus, hit testing and drawing share the same rows and
 link ranges. The footer appears only at the end. Extra rows let the last
 section scroll to the top even on tall displays.
 
+The rail replaces the top bar on touch screens, and wherever the bar does not
+fit (`nav::bar_fits`). `PortfolioPage::rail` selects the layout. Native scroll
+depends only on the touch screen.
+
 `ui::draw` writes to a Ratatui buffer. Native and SSH terminals use
 Crossterm. They wrap runs of equally styled cells in OSC 8 hyperlinks
 after drawing. The SSH session uses the client's PTY size. Replacing its
@@ -117,7 +121,7 @@ grid size, commands and links.
 
 - Open `/?static`, disable JavaScript, or block WebAssembly. Check that
   the portfolio remains readable. Check `/cv` and an unknown path.
-- Resize across a navigation breakpoint. Check focused and clicked links,
+- Resize until the rail replaces the top bar, and back. Check focused and clicked links,
   the footer, help and the return from lichen.
 - Change the desktop text size. Reset with Cmd+0 or Ctrl+0. Check the
   cursor and selection in both colour schemes.

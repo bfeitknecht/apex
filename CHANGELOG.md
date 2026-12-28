@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A window or terminal that is too narrow for the top bar shows the layout of touch screens: the current heading at the top and one letter per section on the left. The shortened top bar is gone.
+
 ## [0.1.38] - 2026-12-28
 
 ### Added

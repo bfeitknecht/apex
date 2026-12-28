@@ -73,7 +73,7 @@ pub struct PortfolioPage {
     /// Columns of the `+` marks in the divider.
     pub footer_marks: Vec<usize>,
     pub viewport: usize,
-    /// The browser scrolls this page by pixels, next to the rail.
+    /// The page is next to the rail, below a header with the current heading.
     pub rail: bool,
 }
 
@@ -97,15 +97,17 @@ impl PortfolioPage {
             .unwrap_or(0)
     }
 
-    /// Rows on screen, and `extra` rows below them. The footer shows only at
-    /// the end of the page, unless the page scrolls by pixels.
+    /// Rows on screen, and `extra` rows below them. Next to the rail, the row
+    /// above `scroll` shows below the header, and the footer scrolls into view.
+    /// Elsewhere the footer shows only at the end of the page.
     pub fn visible_rows(&self, scroll: usize, extra: usize) -> Range<usize> {
         let end = if self.rail || scroll == self.max_scroll() {
             self.rows.len()
         } else {
             self.footer_start
         };
-        scroll..end.min(scroll + self.viewport + extra)
+        let start = scroll.saturating_sub(usize::from(self.rail));
+        start..end.min(scroll + self.viewport + extra)
     }
 
     /// The last heading above the text at `scroll`, for the header of the rail.

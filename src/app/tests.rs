@@ -6,7 +6,7 @@ fn scrolling_sections_and_footer() {
     for (width, height) in [(120, 40), (40, 40), (32, 20)] {
         let mut app = App::new();
         app.resize(width, height);
-        let page = ui::portfolio_page(width as usize, height as usize, false);
+        let page = ui::portfolio_page(width as usize, height as usize, width < 60);
         assert!(page.max_scroll() > 0);
         for (index, offset) in page.offsets.iter().enumerate() {
             app.select_section(index);
@@ -45,7 +45,7 @@ fn line_keys_and_hover_hit_testing() {
     assert_eq!(app.scroll_offset, 1);
     app.key('k');
     assert_eq!(app.scroll_offset, 0);
-    let nav_x = ui::nav_entries(80, 0)[1].start;
+    let nav_x = ui::nav_entries()[1].start;
     assert!(app.hover(nav_x, 1));
     assert_eq!(app.hovered, Some(Target::Nav(ui::NavItem::Section(1))));
     app.click(nav_x, 1);
@@ -71,12 +71,11 @@ fn line_keys_and_hover_hit_testing() {
 fn the_rail_navigates_next_to_the_page() {
     let mut app = App::new();
     app.resize(40, 40);
-    app.set_rail(true);
     let column = |app: &App, x: u16| -> String {
         let height = app.page().rail_height(app.scroll_offset);
         let area = ratatui::layout::Rect::new(0, 0, 6, height as u16);
         let mut buffer = ratatui::buffer::Buffer::empty(area);
-        ui::draw_rail(&mut buffer, app);
+        ui::draw_rail(&mut buffer, app, 0..height);
         assert_eq!(buffer[(5, 0)].symbol(), "|");
         (0..12)
             .step_by(2)
@@ -126,10 +125,49 @@ fn the_rail_navigates_next_to_the_page() {
 }
 
 #[test]
+fn the_rail_replaces_a_bar_that_does_not_fit() {
+    let mut app = App::new();
+    app.resize(80, 24);
+    assert!(!app.page().rail);
+    app.set_touch(true);
+    assert!(app.page().rail, "a touch screen always has the rail");
+    app.set_touch(false);
+    assert!(!app.page().rail);
+    app.resize(40, 24);
+    assert!(app.page().rail);
+    let line = |app: &App, y: u16| -> String {
+        let mut buffer = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, 24));
+        ui::draw(&mut buffer, app);
+        (0..40).map(|x| visible(buffer[(x, y)].symbol())).collect()
+    };
+    app.click(3, 9);
+    assert!(line(&app, 1).starts_with("  ^@ |  == hire me <work>"));
+    assert!(line(&app, 2).starts_with(" ----+-----"));
+    assert!(line(&app, 9).starts_with("  *w |  "));
+    // The page scrolls through the row below the divider.
+    let first = line(&app, 4);
+    app.navigate(1);
+    assert_eq!(line(&app, 3)[6..], first[6..]);
+    // The footer is below the rail.
+    app.key('G');
+    assert!(line(&app, 22).starts_with(" ----+"));
+    assert!(line(&app, 23).contains("age"));
+    // No size breaks the drawing.
+    for (width, height) in [(1, 1), (5, 3), (20, 8), (59, 5), (60, 4)] {
+        app.resize(width, height);
+        for key in ['g', 'g', 'j', 'G'] {
+            app.key(key);
+            let area = ratatui::layout::Rect::new(0, 0, width, height);
+            ui::draw(&mut ratatui::buffer::Buffer::empty(area), &app);
+        }
+    }
+}
+
+#[test]
 fn mouse_navigation_and_links() {
     let mut app = App::new();
     app.resize(80, 24);
-    let x = ui::nav_entries(80, 0)[2].start;
+    let x = ui::nav_entries()[2].start;
     app.click(x, 1);
     assert_eq!(app.nav_index(), 2);
     app.focus_link(false);
@@ -141,7 +179,7 @@ fn external_navigation_is_clickable_and_keyboard_focusable() {
     let mut app = App::new();
     app.resize(100, 24);
     for (index, link) in content::PROFILE.links.iter().enumerate() {
-        let x = ui::nav_entries(100, 0)[index + 3].start;
+        let x = ui::nav_entries()[index + 3].start;
         let url = link.is_subdomain().then_some(link.url);
         app.select_section(0);
         assert_eq!(app.click(x, 1), url);
@@ -214,7 +252,7 @@ fn footer_documents_open_inside_the_terminal_and_return() {
         app.resize(width, height);
         app.key('G');
         let original_scroll = app.scroll_offset;
-        let page = ui::portfolio_page(width as usize, height as usize, false);
+        let page = ui::portfolio_page(width as usize, height as usize, width < 60);
         for document in [Document::Age, Document::Pgp, Document::Me] {
             let target = ui::LinkTarget::Document(document);
             let index = page
