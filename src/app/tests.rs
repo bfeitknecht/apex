@@ -77,13 +77,13 @@ fn the_rail_navigates_next_to_the_page() {
         let mut buffer = ratatui::buffer::Buffer::empty(area);
         ui::draw_rail(&mut buffer, app, 0..height);
         assert_eq!(buffer[(5, 0)].symbol(), "|");
-        (0..12)
+        (0..14)
             .step_by(2)
             .map(|y| buffer[(x, y)].symbol().trim())
             .collect()
     };
-    assert_eq!(column(&app, 3), "apcwbg");
-    for (section, y) in [(0, 3), (1, 5), (2, 7), (3, 9), (4, 11), (5, 13)] {
+    assert_eq!(column(&app, 3), "apcwbgs");
+    for (section, y) in [(0, 3), (1, 5), (2, 7), (3, 9), (4, 11), (5, 13), (6, 15)] {
         assert_eq!(app.click(3, y), None);
         assert_eq!(app.nav_index(), section);
         assert_eq!(app.scroll_offset, app.page().offsets[section]);
@@ -93,7 +93,7 @@ fn the_rail_navigates_next_to_the_page() {
     }
     app.click(3, 1);
     assert_eq!(app.scroll_offset, 0);
-    assert!(!app.hover(3, 15), "nothing below the last letter");
+    assert!(!app.hover(3, 17), "nothing below the last letter");
     assert!(!app.hover(20, 1), "the header holds no links");
     let page = app.page();
     assert_eq!(page.heading_at(0), "= 0xbf.ch");

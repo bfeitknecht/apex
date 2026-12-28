@@ -52,6 +52,7 @@
   )),
   "https://blog.0xbf.ch/",
   "https://gallery.0xbf.ch/",
+  "https://shop.0xbf.ch/",
 )
 
 #asset("sitemap.xml", {

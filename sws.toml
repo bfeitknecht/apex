@@ -23,6 +23,6 @@ destination = "/cv.pdf"
 
 # One address per section. The labels are those of the navigation.
 [[advanced.redirects]]
-source = "/{about,projects,contact,work,blog,gallery}"
+source = "/{about,projects,contact,work,blog,gallery,shop}"
 destination = "/#$1"
 kind = 302

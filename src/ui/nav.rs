@@ -281,12 +281,15 @@ mod tests {
         assert_eq!(lit(3), ["work"]);
         assert_eq!(lit(4), ["[blog]"]);
         assert_eq!(lit(5), ["[gallery]"]);
+        assert_eq!(lit(6), ["[shop]"]);
         assert!(lit(section_count()).is_empty(), "the colony lights nothing");
     }
 
     #[test]
     fn labels_name_their_sections() {
-        let slugs = ["about", "projects", "contact", "work", "blog", "gallery"];
+        let slugs = [
+            "about", "projects", "contact", "work", "blog", "gallery", "shop",
+        ];
         for (section, slug) in slugs.into_iter().enumerate() {
             assert_eq!(section_named(slug), Some(section));
             assert_eq!(section_label(section), slug);

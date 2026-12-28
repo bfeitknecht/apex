@@ -37,6 +37,13 @@ see some of my captured snapshots and more aesthetically inclined things
 created over an everlasting artistic period at my *gallery*.
 '''
 
+[[section]]
+title = "chauf öppis"
+text = '''
+there is exactly one thing on the shelf so far: a hug for one franc.
+handmade, never out of stock. get yours at my *shop*.
+'''
+
 # The destinations, in display order. `nav` replaces the label in the navigation.
 [[link]]
 label = "cv"
@@ -50,6 +57,10 @@ url = "https://blog.0xbf.ch"
 [[link]]
 label = "gallery"
 url = "https://gallery.0xbf.ch"
+
+[[link]]
+label = "shop"
+url = "https://shop.0xbf.ch"
 
 # Contact rows. An empty url is a placeholder that does not open yet.
 [[contact]]

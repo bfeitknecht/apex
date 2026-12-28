@@ -17,5 +17,6 @@ Use [the static page](https://0xbf.ch/?static) for plain HTML. It works without 
 
 - [Blog](https://blog.0xbf.ch): Long-form posts. It has its own [llms.txt](https://blog.0xbf.ch/llms.txt).
 - [Gallery](https://gallery.0xbf.ch): Standalone pieces, collections, and writings, in date order.
+- [Shop](https://shop.0xbf.ch): One hug for one franc. More to come.
 - [age.txt](https://0xbf.ch/age.txt) and [pgp.txt](https://0xbf.ch/pgp.txt): Public keys as plain text.
-- [Sitemap](https://0xbf.ch/sitemap.xml): Every URL on the site, and the blog and the gallery.
+- [Sitemap](https://0xbf.ch/sitemap.xml): Every URL on the site, and the blog, the gallery and the shop.
