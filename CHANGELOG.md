@@ -7,80 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.46] - 2026-12-28
-
-### Fixed
-
-- A tap on a letter goes to the exact line of the section on an iPhone. The page no longer wiggles when it comes to rest.
-- A letter also reacts while the page still scrolls.
-- A scroll on a touch screen clears the inverted cell and the selection.
-
-## [0.1.45] - 2026-12-28
-
-### Changed
-
-- On a touch screen the header shows the heading of the text in view, next to the logo. Dividers separate the letters on the left.
-
-### Fixed
-
-- A touch scroll no longer comes to rest between two lines.
-
-## [0.1.44] - 2026-12-28
-
-### Changed
-
-- Each section heading shows its address as a Typst label: `== hire me <work>`.
-- On a touch screen the logo, a divider at the top and the line on the left stay in place. Only the text scrolls, and it ends at the divider.
-
-## [0.1.43] - 2026-12-28
+## [0.1.38] - 2026-12-28
 
 ### Added
 
+- Touch screens have a layout of their own. The logo, the current heading, a divider and one letter per section on the left stay in place. Only the text scrolls. Each letter goes to its section, and a `>` marks the current one.
 - Each section has an address with its navigation label: `/work` and `/#work` open the section. The same goes for `about`, `projects`, `contact`, `blog` and `gallery`, in both versions.
+- Each section heading shows its address as a Typst label: `== hire me <work>`.
 
 ### Changed
 
-- On a touch screen the navigation is a rail on the left, with one letter per section and a `>` at the current one. The page scrolls next to it, not under it. Each letter goes to its section.
-- The navigation says `work` for the CV. The section, the link in the text and `/cv` keep their names. `work` goes to its section, which holds the link.
+- On a touch screen the browser scrolls the page: normal momentum, the full frame rate, and a toolbar that shrinks. The page comes to rest on a whole line.
+- The navigation says `work` for the CV and goes to its section, which holds the link. The section, the link in the text and `/cv` keep their names.
 - An asterisk marks the links to other sites in the top bar: `*blog` and `*gallery`, not `(blog)` and `(gallery)`.
 - The site loads Commit Mono as WOFF2: 48 KB, was 275 KB.
-
-## [0.1.42] - 2026-12-28
-
-### Fixed
-
-- On a phone the page text no longer shows behind the clock, above the top bar.
-
-## [0.1.41] - 2026-12-28
-
-### Changed
-
 - `just serve` loads the page again after a change in the page or the app. `--static` serves only the page. `--dynamic` rebuilds only the app. `--port 8081` takes another port.
 
 ### Fixed
 
-- A touch scroll keeps its momentum and runs at the full frame rate, also in Low Power Mode. The page glides to a whole line after it stops.
-- On a phone the text runs to the bottom edge of the screen.
-- A selection on a touch screen moves with the text.
-
-## [0.1.40] - 2026-12-28
-
-### Fixed
-
-- On a touch screen a scroll ends on a whole line again.
-
-## [0.1.39] - 2026-12-28
-
-### Changed
-
-- On a touch screen the page scrolls natively. Safari shrinks its toolbar and the text runs to the bottom edge of the screen.
-
-## [0.1.38] - 2026-12-27
-
-### Fixed
-
 - A pinch on a phone zooms the page and does not wrap the text again.
-- On a phone the page fills the space at the bottom, also behind the browser toolbar. The footer stays above the toolbar.
+- On a phone the text runs to the bottom edge of the screen.
+- A scroll on a touch screen clears the inverted cell and the selection.
 
 ## [0.1.37] - 2026-12-26
 
