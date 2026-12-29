@@ -11,11 +11,13 @@
 // - cell, line: one glyph cell in pixels (default 14 x 26: Ghostty's grid for
 //   CommitMono 12 pt at 2x)
 //
-// Render at 144 ppi (2x) so 1 pt = 2 px; `just brand` does that and writes
+// Render at 144 ppi (2x) so 1 pt = 2 px; `just generate --brand` does that and writes
 // png/wallpaper-<variant>.png.
 #let num(key, default) = int(sys.inputs.at(key, default: str(default)))
 #let variant = sys.inputs.at("variant", default: "dark")
-#let (bg, ink) = if variant == "light" { (white, black) } else {
+#let (bg, ink) = if variant == "light" {
+  (white, black)
+} else {
   (black, white)
 }
 

@@ -78,7 +78,7 @@ def main() -> None:
 
     palette = json.loads((BRAND / "palette.json").read_text())
     lines = [
-        "/* The 0xbf palette. Generated from palette.json by `just brand`; edit the JSON. */",
+        "/* The 0xbf palette. Generated from palette.json by `just generate --brand`; edit the JSON. */",
         ":root {",
         "  color-scheme: light dark;",
     ]

@@ -1,9 +1,8 @@
 # One formatter per file type. `nix fmt`, `just fmt`, CI and Zed (format on
 # save, .zed/settings.json) all run treefmt with this file: the same output.
 excludes = [
+  "*.lock",
   "*.sops.*",
-  "flake.lock",
-  "Cargo.lock",
   "assets/*",
   "content/*.pdf",
   "content/*.txt",
@@ -14,11 +13,6 @@ excludes = [
 command = "nixfmt"
 includes = ["*.nix"]
 
-[formatter.rust]
-command = "rustfmt"
-options = ["--edition", "2021"]
-includes = ["*.rs"]
-
 [formatter.prettier]
 command = "prettier"
 options = ["--write"]
@@ -27,6 +21,7 @@ includes = [
   "*.css",
   "*.html",
   "*.js",
+  "*.ts",
   "*.json",
   "*.json5",
   "*.yaml",
@@ -38,17 +33,23 @@ command = "taplo"
 options = ["format"]
 includes = ["*.toml"]
 
-[formatter.typstyle]
-command = "typstyle"
-options = ["--inplace"]
-includes = ["*.typ"]
+[formatter.just]
+command = "just"
+options = ["--fmt", "--justfile"]
+includes = ["justfile"]
+
+[formatter.rust]
+command = "rustfmt"
+options = ["--edition", "2021"]
+includes = ["*.rs"]
 
 [formatter.ruff]
 command = "ruff"
 options = ["format"]
 includes = ["*.py"]
 
-[formatter.just]
-command = "just"
-options = ["--fmt", "--justfile"]
-includes = ["justfile"]
+[formatter.typstyle]
+# typstyle reads no config file: the width lives here
+command = "typstyle"
+options = ["--inplace", "--line-width", "100"]
+includes = ["*.typ"]

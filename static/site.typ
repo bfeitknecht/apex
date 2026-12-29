@@ -66,7 +66,9 @@
   toml("../content/projects.toml")
     .project
     .map(project => {
-      let label = if project.url == "" { project.name } else {
+      let label = if project.url == "" {
+        project.name
+      } else {
         "[" + project.name + "](" + project.url + ")"
       }
       "- " + label + ": " + project.description

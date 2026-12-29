@@ -22,27 +22,31 @@ ssh -p 2222 0xbf.ch
 Run `nix develop` or use direnv. The flake pins the build tools.
 
 ```sh
-just serve    # build both versions, serve :8080
-just native   # dynamic version in this terminal
-just ssh      # dynamic version over SSH (needs APEX_SSH_HOST_KEY)
-just fmt      # format sources
-just check    # format check, lint, tests, release build and site checks
+just serve                 # both versions with live reload, http://127.0.0.1:8080
+just serve --native        # dynamic version in this terminal
+just serve --ssh           # dynamic version over SSH (needs APEX_SSH_HOST_KEY)
+just build                 # the document root in public/ (--image: the container image)
+just generate --brand      # brand/ and the favicon (--polyring: the webring neighbours)
+just fmt                   # format every file
+just check                 # everything CI runs
 ```
 
-Run `just` for all commands. Use `just lint`, `just test`, or
-`just build verify` for a shorter feedback loop.
+Run `just` for all commands. `just serve --static` or `--dynamic` serves only one version.
 
 ## Release
 
-Date the release in `CHANGELOG.md`. Set the version in `Cargo.toml` and
-`Cargo.lock`. Run `just check`. Commit and push before you tag:
+Write the changes below `Unreleased` in `CHANGELOG.md`. Then:
 
 ```sh
-just release --check
-just release
+just bump --patch      # write the version, date the changelog; or --minor, --major
+# review the diff, commit, push
+just release --check   # validate only
+just release           # tag and push
 ```
 
 The tag starts the image build and the GitHub release. Keel deploys the image.
+`just bump --minor --pre rc` makes a pre-release. It does not move `latest`, so
+Keel does not deploy it.
 
 ## Layout
 
@@ -60,3 +64,7 @@ brand/      the 0xbf mark; every copy is listed in brand/README.md
 - [docs/architecture.md](docs/architecture.md): layers, rendering, keys, manual checks
 - [docs/details.md](docs/details.md): SSH settings, lichen, Polyring
 - Deployment: [infra](https://github.com/bfeitknecht/infra), `kubernetes/applications/apex`
+
+## License
+
+[MIT](LICENSE).

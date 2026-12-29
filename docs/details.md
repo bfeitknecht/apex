@@ -5,7 +5,7 @@
 The footer carries the Polyring webring (`<< o >>`: previous, hub, next; `<o>` when narrow) in the
 dynamic version (every frontend) and the static one. The ring has no redirect service, so
 `content/polyring.toml` holds the two neighbours. Refresh them with
-`just polyring` (it reads the ring's own `embed.js`) and release.
+`just generate --polyring` (it reads the ring's own `embed.js`) and release.
 
 ## The SSH portfolio
 
@@ -19,7 +19,7 @@ terminal to 20–240 × 8–120 cells.
 
 ```sh
 ssh-keygen -t ed25519 -N '' -f ~/.config/apex/ssh_host_ed25519_key   # once
-with-env {APEX_SSH_HOST_KEY: ($nu.home-path | path join .config apex ssh_host_ed25519_key)} { just ssh }
+with-env {APEX_SSH_HOST_KEY: ($nu.home-path | path join .config apex ssh_host_ed25519_key)} { just serve --ssh }
 ssh -p 2222 localhost                                              # another terminal
 ```
 

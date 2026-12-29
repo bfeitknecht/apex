@@ -1,15 +1,15 @@
-# Build output
-/target
-/dist
-/public
-/.tmp-*
-
-# Local secrets (SSH host key, SOPS workdirs)
-/.private
-*.sops.yaml.bak
-
-# Tooling
-__pycache__/
+# Common
 .DS_Store
 .direnv/
+.private/
+result
+result-*
+
+# This project
+/dist/
+/public/
+/target/
+/.tmp-*
+*.sops.yaml.bak
 .ruff_cache/
+__pycache__/

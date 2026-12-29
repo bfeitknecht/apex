@@ -1,4 +1,4 @@
-/* The 0xbf palette. Generated from palette.json by `just brand`; edit the JSON. */
+/* The 0xbf palette. Generated from palette.json by `just generate --brand`; edit the JSON. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(oklch(96% 0 0), oklch(17% 0 0));

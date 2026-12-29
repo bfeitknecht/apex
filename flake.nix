@@ -11,7 +11,7 @@
   };
 
   outputs =
-    { nixpkgs, ... }@inputs:
+    { nixpkgs, rust-overlay, ... }:
     let
       systems = [
         "aarch64-darwin"
@@ -25,28 +25,30 @@
           f (
             import nixpkgs {
               inherit system;
-              # the Rust toolchain with the wasm32 target (nixpkgs rustc has no wasm std)
-              overlays = [ inputs.rust-overlay.overlays.default ];
+              overlays = [ rust-overlay.overlays.default ];
             }
           )
         );
+      # nixpkgs rustc has no std for wasm32.
       rust =
         pkgs:
         pkgs.rust-bin.stable.latest.default.override {
           targets = [ "wasm32-unknown-unknown" ];
         };
+      # One formatter per file type (treefmt.toml). `nix fmt`, `just fmt`, CI
+      # and Zed's format on save all run this, so the output is the same.
       treefmt =
         pkgs:
         pkgs.writeShellApplication {
           name = "treefmt";
           runtimeInputs = [
-            (rust pkgs)
             pkgs.nixfmt
             pkgs.prettier
             pkgs.taplo
-            pkgs.typstyle
-            pkgs.ruff
             pkgs.just
+            (rust pkgs)
+            pkgs.ruff
+            pkgs.typstyle
           ];
           text = ''exec ${pkgs.lib.getExe pkgs.treefmt} "$@"'';
         };
@@ -55,17 +57,18 @@
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShellNoCC {
           packages = [
-            (rust pkgs)
             (treefmt pkgs)
-            pkgs.trunk
-            # trunk takes the wasm-bindgen from PATH when its version matches Cargo.lock
-            pkgs.wasm-bindgen-cli_0_2_130
-            pkgs.typst
-            pkgs.static-web-server
-            pkgs.uv
+            pkgs.just
+            (rust pkgs)
+            pkgs.kubectl
             pkgs.python3
             pkgs.ruff
-            pkgs.just
+            pkgs.static-web-server
+            pkgs.trunk
+            pkgs.typst
+            pkgs.uv
+            # trunk takes the wasm-bindgen from PATH when its version matches Cargo.lock
+            pkgs.wasm-bindgen-cli_0_2_130
           ];
         };
       });

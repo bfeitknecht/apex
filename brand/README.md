@@ -1,6 +1,6 @@
 # brand
 
-Edit `mark.typ`, `wallpaper.typ` or `palette.json`. Run `just brand` to rebuild the assets.
+Edit `mark.typ`, `wallpaper.typ` or `palette.json`. Run `just generate --brand` to rebuild the assets.
 
 The mark has one form for every theme: black shape, white `^`, white box, black
 `@`. Never invert it, and never color it with theme variables (owner,
@@ -11,7 +11,7 @@ The mark has one form for every theme: black shape, white `^`, white box, black
 | `mark.typ`                                          | the mark: `^@` on a shape, a 32pt page. `--input shape=circle\|square\|rounded`                                                                                                                            |
 | `wallpaper.typ`                                     | the NULL wallpaper: `^@` on a terminal grid, the menu bar row left empty. Inputs `variant`, `width`, `height`, `band`, `pad`, `cell`, `line` (defaults: MacBook Pro 14", Ghostty grid of CommitMono 12 pt) |
 | `palette.json`                                      | the palette, light and dark, as `oklch` and hex                                                                                                                                                            |
-| `build.py`                                          | renders the rest (`just brand` = `uv run brand/build.py`, needs `typst`)                                                                                                                                   |
+| `build.py`                                          | renders the rest (`just generate --brand` = `uv run brand/build.py`, needs `typst`)                                                                                                                        |
 | `mark.svg`                                          | round: logos and avatars                                                                                                                                                                                   |
 | `mark-rounded.svg`                                  | rounded square: every favicon and app icon                                                                                                                                                                 |
 | `mark-square.svg`                                   | square: where the host rounds or crops the corners itself                                                                                                                                                  |
@@ -20,7 +20,7 @@ The mark has one form for every theme: black shape, white `^`, white box, black
 | `favicon.ico`                                       | 16, 32, 48, 64 px, rounded                                                                                                                                                                                 |
 | `palette.css`                                       | the palette as `light-dark()` custom properties                                                                                                                                                            |
 
-`just brand` also writes what 0xbf.ch serves: `static/assets/favicon.{svg,ico}` and
+`just generate --brand` also writes what 0xbf.ch serves: `static/assets/favicon.{svg,ico}` and
 `apple-touch-icon.png` (rounded), and `static/assets/mark.svg` (round).
 
 ## Palette

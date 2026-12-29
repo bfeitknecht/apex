@@ -1,49 +1,41 @@
+# `just release` pushes the tag. The build and push steps are in the infra repository.
 name: Publish Image
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
+  # Publish the current HEAD again, without a tag: gh workflow run publish-image.yaml
   workflow_dispatch:
-
-concurrency:
-  group: publish-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   publish:
     permissions:
       contents: read
       packages: write
-    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@eb64d0858c9585aff8d1aa331c0d3ca7bfe74127 # main
+    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@16c7f22198bc29260f5335113e404d33bc5522f5 # main
     with:
       platforms: linux/arm64
 
+  # The tag message holds the notes from CHANGELOG.md.
   release:
-    name: Publish GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
-        with:
-          tool: just
-      - name: Publish the release notes
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
-          set -eu
-          tag="${GITHUB_REF_NAME}"
-          just release --notes > release-notes.md
-          cat >> release-notes.md <<'EOF'
-
-          ---
-          _Release notes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html)._
-          EOF
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --notes-file release-notes.md
+          set -euo pipefail
+          git fetch --force --quiet origin "refs/tags/$TAG:refs/tags/$TAG"
+          git for-each-ref --format='%(contents:body)' "refs/tags/$TAG" > notes.md
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags=(--prerelease); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md
           else
-            gh release create "$tag" --title "$tag" --notes-file release-notes.md
+            gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag "${flags[@]}"
           fi

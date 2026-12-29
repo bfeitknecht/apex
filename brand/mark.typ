@@ -15,8 +15,11 @@
 #let background = if shape == "circle" {
   circle(radius: 16pt, fill: fill, stroke: none)
 } else {
-  rect(width: 32pt, height: 32pt, fill: fill, stroke: none, radius: if shape
-    == "rounded" { 7pt } else { 0pt })
+  rect(width: 32pt, height: 32pt, fill: fill, stroke: none, radius: if shape == "rounded" {
+    7pt
+  } else {
+    0pt
+  })
 }
 #let at = box(fill: ink)[#text(fill: fill)[@]]
 

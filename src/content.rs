@@ -69,7 +69,7 @@ pub fn absolute(url: &str) -> String {
 }
 
 /// Polyring, the ETH Zurich webring: the hub and this site's two neighbours
-/// (`content/polyring.toml`, refreshed by `just polyring`).
+/// (`content/polyring.toml`, refreshed by `just generate --polyring`).
 pub struct Polyring {
     pub hub: &'static str,
     pub previous: &'static str,
