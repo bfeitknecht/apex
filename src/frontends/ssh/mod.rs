@@ -253,12 +253,10 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     eprintln!("Apex SSH listening on {} ({access})", settings.listen);
 
     let listen = settings.listen.clone();
-    let config = server::Config {
-        keys: vec![host_key],
-        inactivity_timeout: Some(Duration::from_secs(900)),
-        auth_rejection_time: Duration::from_secs(1),
-        ..Default::default()
-    };
+    let mut config = server::Config::default();
+    config.keys = vec![host_key];
+    config.inactivity_timeout = Some(Duration::from_secs(900));
+    config.auth_rejection_time = Duration::from_secs(1);
     let mut server = Server {
         settings: Arc::new(settings),
         slots: Arc::new(Semaphore::new(MAX_SESSIONS)),
