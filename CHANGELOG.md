@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New short texts for `spicky`, `thyme`, `ladae` and `museum` in the project list.
+
 ## [0.1.42] - 2026-12-30
 
 ### Changed

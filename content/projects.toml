@@ -17,7 +17,7 @@ period = "2024"
 [[project]]
 name = "spicky"
 url = "https://github.com/bfeitknecht/spicky"
-summary = "Typst cheatsheet package and template"
+summary = "Typst package and template for simple cheatsheets"
 description = "Typst cheatsheet package and template, created for the course Probability and Statistics."
 period = "2025"
 
@@ -45,7 +45,7 @@ period = "2026"
 [[project]]
 name = "thyme"
 url = "https://github.com/bfeitknecht/thyme"
-summary = "Typst based SSG"
+summary = "Typst package and template for SSG"
 description = "Typst based static site generator package and monochrome blog template, with XML sitemaps and syndicated feeds, and plaintext .typ source views."
 period = "2026"
 
@@ -59,14 +59,14 @@ period = "2026 – Present"
 [[project]]
 name = "ladae"
 url = "https://github.com/bfeitknecht/ladae"
-summary = "static shops for artists"
+summary = "static framework for shop"
 description = "Minimal framework for accessible static shops and portfolios, with guest checkout and pages in several languages."
 period = "2026 – Present"
 
 [[project]]
 name = "museum"
 url = "https://github.com/bfeitknecht/museum"
-summary = "static galleries for photos and writing"
+summary = "static framework for gallery of pictures and writing"
 description = "Minimal framework for static galleries of photos, video, and writing, with a browser editor and no JavaScript required."
 period = "2026 – Present"
 
