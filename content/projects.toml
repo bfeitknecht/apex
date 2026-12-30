@@ -57,15 +57,29 @@ description = "Personal website and portfolio, Ratatui interface for browser and
 period = "2026 – Present"
 
 [[project]]
-name = "glob"
-url = "https://blog.0xbf.ch"
-summary = "personal blog built with thyme"
-description = "Personal blog on programming languages, formal methods, systems, and sidequests, built with thyme."
+name = "ladae"
+url = "https://github.com/bfeitknecht/ladae"
+summary = "static shops for artists"
+description = "Minimal framework for accessible static shops and portfolios, with guest checkout and pages in several languages."
 period = "2026 – Present"
 
 [[project]]
-name = "exhib"
-url = "https://gallery.0xbf.ch"
-summary = "personal showcase of creative works"
-description = "Personal showcase of creative works. Photography, graphic design, and writing. Simple and static."
+name = "museum"
+url = "https://github.com/bfeitknecht/museum"
+summary = "static galleries for photos and writing"
+description = "Minimal framework for static galleries of photos, video, and writing, with a browser editor and no JavaScript required."
+period = "2026 – Present"
+
+[[project]]
+name = "yap"
+url = "https://github.com/bfeitknecht/yap"
+summary = "local text to speech CLI"
+description = "Local text to speech CLI inspired by macOS say, with offline translation and a browser demo."
+period = "2026 – Present"
+
+[[project]]
+name = "polyphony"
+url = "https://polyphony.0xbf.ch"
+summary = "playlist converter and sharer"
+description = "Playlist converter and sharer for Spotify, TIDAL and YouTube Music. Static and entirely in the browser."
 period = "2026 – Present"
