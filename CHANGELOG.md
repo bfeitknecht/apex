@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The image builds again with Trunk 0.22.3. `v0.1.44` has no image.
+
 ## [0.1.44] - 2026-12-30
 
 ### Changed

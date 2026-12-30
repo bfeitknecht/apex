@@ -10,8 +10,8 @@ ARG TRUNK_VERSION=0.22.3
 ARG BUILDARCH
 RUN set -eu \
  && case "${BUILDARCH}" in \
-      amd64) TRUNK_ARCH=x86_64 TRUNK_SHA256=26fca8a9952e46cd7d8b8b9a2e2c1786c090fc14b8e10b6678ab4d0f9f1a385f ;; \
-      arm64) TRUNK_ARCH=aarch64 TRUNK_SHA256=be7b50f2d24e9cfbaea5551be2abf3fbabac10412113213a8efe94448e514414 ;; \
+      amd64) TRUNK_ARCH=x86_64 TRUNK_SHA256=755255661b7742c87dcf7f966d71c5b0b36cc45ab937305f3a5d297c46f5e797 ;; \
+      arm64) TRUNK_ARCH=aarch64 TRUNK_SHA256=daa2bc863f4efd682f0b7497f7e2f798072e36d76a127993b5a8c37eba6fb67f ;; \
       *) echo "no trunk for ${BUILDARCH}" >&2; exit 1 ;; \
     esac \
  && curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-${TRUNK_ARCH}-unknown-linux-gnu.tar.gz" -o /tmp/trunk.tar.gz \
