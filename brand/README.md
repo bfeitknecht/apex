@@ -23,7 +23,8 @@ The mark has one form for every theme: black shape, white `^`, white box, black
 `just generate --brand` also writes what 0xbf.ch serves: `static/assets/favicon.{svg,ico}` and
 `apple-touch-icon.png` (rounded), and `static/assets/mark.svg` (round).
 
-A site can have its own favicon (owner, 2026-12-30). glob has `*?` (`assets/favicon.typ` there), and yap has a `:O` face.
+A site can have its own favicon (owner, 2026-12-30). glob has `*?` (`assets/favicon.typ` there), yap has a `:O` face, exhib has `Ex` (`docs/favicon.typ`), and
+the shop has `Chf` (`favicon.typ` in chauf).
 
 ## Palette
 
@@ -47,7 +48,6 @@ These are copies, not links. After a change, copy again:
 | Where           | What                                                                                                                                               | How                                                                                    |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | authentik       | logo, favicon                                                                                                                                      | none needed: it loads `https://0xbf.ch/assets/mark.svg` and `favicon.svg`              |
-| exhib           | `static/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`                                                                                        | copy `mark-rounded.svg`, `favicon.ico`, `png/mark-rounded-180.png`                     |
 | infra Jellyfin  | `jellyfin-branding/branding.xml` (login logo, round)                                                                                               | base64 of `mark.svg` in a CSS `data:` URL                                              |
 | infra Jellyfin  | `jellyfin-branding/favicon.svg`, `favicon.ico`; `jellyfin-branding-png.yaml`: `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` (all rounded) | copy `mark-rounded.svg`, `favicon.ico`; base64 of `png/mark-rounded-{180,192,512}.png` |
 | infra Immich    | `immich/branding/` and `immich-branding-png.yaml` (same files)                                                                                     | same as Jellyfin                                                                       |
