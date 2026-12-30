@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-30
+
 ### Changed
 
 - The project list has `ladae`, `museum`, `yap` and `polyphony`. The blog and the gallery have their own sections, so `glob` and `exhib` are no longer in the list.
