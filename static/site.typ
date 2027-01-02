@@ -71,8 +71,7 @@
       } else {
         "[" + project.name + "](" + project.url + ")"
       }
-      let source = if "source" in project { " ([source](" + project.source + "))" } else { "" }
-      "- " + label + source + ": " + project.description
+      "- " + label + ": " + project.description
     })
 )
 #asset(

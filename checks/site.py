@@ -42,12 +42,7 @@ for html in (index, error):
 
 projects = tomllib.loads(Path("content/projects.toml").read_text())["project"]
 section = re.search(r'<section[^>]* class="projects">(.*?)</section>', index, re.DOTALL)
-expected = []
-for project in projects:
-    if project["url"]:
-        expected.append((project["url"], project["name"]))
-    if "source" in project:
-        expected.append((project["source"], "source"))
+expected = [(p["url"], p["name"]) for p in projects if p["url"]]
 if (
     not section
     or [

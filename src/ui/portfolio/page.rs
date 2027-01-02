@@ -217,9 +217,6 @@ fn projects(page: &mut Builder, profile: &Profile) {
             };
             page.link_row(format!("{prefix}{part}"), project.url, italic);
         }
-        if let Some(source) = project.source {
-            page.link_row(format!("{indent}[source]"), source, (0, 0));
-        }
     }
 }
 
