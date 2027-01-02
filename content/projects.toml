@@ -2,7 +2,7 @@
 
 [[project]]
 name = "impli"
-url = "https://github.com/bfeitknecht/impli"
+url = "https://bfeitknecht.github.io/impli/"
 summary = "the IMP language interpreter"
 description = "The IMP language interpreter in Haskell, with web frontend powered by WebAssembly and Preact."
 period = "2025 – 2026"

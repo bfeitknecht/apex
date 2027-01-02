@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.46] - 2027-01-02
+
 ### Changed
 
-- Open the yap demo from the project name, as for polyphony.
+- Open the impli and yap demos from their project names, as for polyphony.
 
 ## [0.1.45] - 2026-12-30
 
