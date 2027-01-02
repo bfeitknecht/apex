@@ -22,6 +22,7 @@ impl Link {
 #[derive(Clone, Copy, Debug)]
 pub struct Project {
     pub name: &'static str,
+    pub source: Option<&'static str>,
     pub summary: &'static str,
     pub url: &'static str,
 }
@@ -177,6 +178,7 @@ mod tests {
             .iter()
             .map(|contact| contact.url)
             .chain(profile.projects.iter().map(|project| project.url))
+            .chain(profile.projects.iter().filter_map(|project| project.source))
         {
             assert!(url.is_empty() || url.starts_with("https://") || url.starts_with("mailto:"));
         }

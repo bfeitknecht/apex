@@ -38,6 +38,7 @@ struct RawProfile {
 #[derive(serde::Deserialize)]
 struct RawProject {
     name: String,
+    source: Option<String>,
     #[serde(default)]
     summary: String,
     #[serde(default)]
@@ -113,6 +114,7 @@ fn main() {
 
     let mut project_list = String::from("&[");
     for project in &projects.project {
+        let source = project.source.as_deref();
         let (name, summary, url) = (
             project.name.trim(),
             project.summary.trim(),
@@ -120,7 +122,7 @@ fn main() {
         );
         write!(
             project_list,
-            "Project {{ name: {name:?}, summary: {summary:?}, url: {url:?} }},"
+            "Project {{ name: {name:?}, summary: {summary:?}, url: {url:?}, source: {source:?} }},"
         )
         .unwrap();
     }

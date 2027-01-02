@@ -72,7 +72,8 @@ period = "2026 – Present"
 
 [[project]]
 name = "yap"
-url = "https://github.com/bfeitknecht/yap"
+url = "https://yap.0xbf.ch"
+source = "https://github.com/bfeitknecht/yap"
 summary = "local text to speech CLI"
 description = "Local text to speech CLI inspired by macOS say, with offline translation and a browser demo."
 period = "2026 – Present"
@@ -80,6 +81,7 @@ period = "2026 – Present"
 [[project]]
 name = "polyphony"
 url = "https://polyphony.0xbf.ch"
+source = "https://github.com/bfeitknecht/polyphony"
 summary = "playlist converter and sharer"
 description = "Playlist converter and sharer for Spotify, TIDAL and YouTube Music. Static and entirely in the browser."
 period = "2026 – Present"

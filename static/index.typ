@@ -20,7 +20,13 @@
     ])
     html.p(
       projects
-        .map(project => (link(project.url, project.name), project.description))
+        .map(project => {
+          let name = link(project.url, project.name)
+          if "source" in project {
+            name += [ (#link(project.source, "source"))]
+          }
+          (name, project.description)
+        })
         .flatten()
         .join(" "),
     )
